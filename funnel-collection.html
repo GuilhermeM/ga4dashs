@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GA4 — Funnel Collection</title>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    window.GA4_CHILD = {
+      id: "funnel-collection",
+      state: { lastData: null, propertyId: null },
+
+      render: ({ mount }) => {
+        mount.innerHTML = `
+          <div class="sectionHeader printBreak" style="margin-top: 22px;">
+            <div>
+              <h2>Funnel Analysis: Collection → Purchase</h2>
+              <p class="muted" style="margin:6px 0 0;">
+                Closed funnel with 7-day window: Collection → Product → Cart → Checkout → Purchase
+              </p>
+            </div>
+            <div class="sectionActions">
+              <button id="dlFunnelCollectionCsvBtn" class="ghost" disabled>CSV</button>
+            </div>
+          </div>
+
+          <div id="funnelSummary" style="display:none; margin-top:16px; padding:14px; background:#f8f8f8; border:1px solid #e0e0e0; border-radius:8px;">
+            <div style="display:flex; gap:24px; flex-wrap:wrap;">
+              <div>
+                <div style="font-size:13px; color:#666666;">Total Users (Entry)</div>
+                <div style="font-size:24px; font-weight:700; color:#1f1f1f;" id="funnelTotalUsers">—</div>
+              </div>
+              <div>
+                <div style="font-size:13px; color:#666666;">Purchases (Exit)</div>
+                <div style="font-size:24px; font-weight:700; color:#2a4cff;" id="funnelPurchases">—</div>
+              </div>
+              <div>
+                <div style="font-size:13px; color:#666666;">Overall CVR</div>
+                <div style="font-size:24px; font-weight:700; color:#2a4cff;" id="funnelCVR">—</div>
+              </div>
+            </div>
+          </div>
+
+          <table>
+            <thead class="thead-blue">
+              <tr>
+                <th>Step</th>
+                <th class="right">Active Users</th>
+                <th class="right">Completion Rate</th>
+                <th class="right">Abandonments</th>
+                <th class="right">Abandonment Rate</th>
+              </tr>
+            </thead>
+            <tbody id="funnelCollectionBody">
+              <tr><td colspan="5" class="muted">Conecte e selecione uma property.</td></tr>
+            </tbody>
+          </table>
+        `;
+      },
+
+      setDownloadsEnabled: function (on, { root }) {
+        const btn = root.querySelector("#dlFunnelCollectionCsvBtn");
+        if (btn) btn.disabled = !on;
+      },
+
+      load: async function ({ propertyId, root, api, ui }) {
+        this.state.propertyId = propertyId;
+        ui.setStatus("Carregando Funnel Collection…");
+
+        try {
+          const data = await api.queries.fetchFunnelCollection(propertyId);
+          this.state.lastData = data;
+
+          // Update summary
+          const summaryDiv = root.querySelector("#funnelSummary");
+          summaryDiv.style.display = "block";
+
+          const totalUsers = data.steps[0]?.users || 0;
+          const purchases = data.steps[data.steps.length - 1]?.users || 0;
+          const cvr = totalUsers > 0 ? purchases / totalUsers : 0;
+
+          root.querySelector("#funnelTotalUsers").textContent = api.fmtInt(totalUsers);
+          root.querySelector("#funnelPurchases").textContent = api.fmtInt(purchases);
+          root.querySelector("#funnelCVR").textContent = api.fmtPct(cvr);
+
+          // Render table
+          const body = root.querySelector("#funnelCollectionBody");
+          body.innerHTML = "";
+
+          for (let i = 0; i < data.steps.length; i++) {
+            const step = data.steps[i];
+            const nextStep = data.steps[i + 1];
+
+            const completionRate = i === 0 ? 1 : (step.users / data.steps[0].users);
+            const abandonments = nextStep ? (step.users - nextStep.users) : 0;
+            const abandonmentRate = step.users > 0 ? (abandonments / step.users) : 0;
+
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${step.label}</td>
+              <td class="right">${api.fmtInt(step.users)}</td>
+              <td class="right">${api.fmtPct(completionRate)}</td>
+              <td class="right">${i < data.steps.length - 1 ? api.fmtInt(abandonments) : '—'}</td>
+              <td class="right">${i < data.steps.length - 1 ? api.fmtPct(abandonmentRate) : '—'}</td>
+            `;
+            body.appendChild(tr);
+          }
+
+          // CSV download
+          root.querySelector("#dlFunnelCollectionCsvBtn").onclick = () => {
+            if (!this.state.lastData || !this.state.propertyId) return;
+            const headers = ["step", "active_users", "completion_rate_percent", "abandonments", "abandonment_rate_percent"];
+            const rows = this.state.lastData.steps.map((step, i) => {
+              const nextStep = this.state.lastData.steps[i + 1];
+              const completionRate = i === 0 ? 1 : (step.users / this.state.lastData.steps[0].users);
+              const abandonments = nextStep ? (step.users - nextStep.users) : 0;
+              const abandonmentRate = step.users > 0 ? (abandonments / step.users) : 0;
+
+              return [
+                step.label,
+                Math.round(step.users),
+                +((completionRate * 100).toFixed(2)),
+                i < this.state.lastData.steps.length - 1 ? Math.round(abandonments) : "",
+                i < this.state.lastData.steps.length - 1 ? +((abandonmentRate * 100).toFixed(2)) : ""
+              ];
+            });
+            const csv = api.toCsv(headers, rows);
+            api.downloadText(`funnel_collection_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.csv`, csv, "text/csv;charset=utf-8");
+          };
+
+          ui.setStatus("OK.");
+        } catch (e) {
+          console.error(e);
+          ui.setStatus("Erro ao carregar funil: " + (e.message || String(e)), true);
+        }
+      }
+    };
+  </script>
+
+  <script>
+    // ===== Loader: pull parent.html and boot =====
+    (function(){
+      const PARENT_URL = "./parent.html";
+
+      async function boot(){
+        if (!window.GA4Parent) {
+          const res = await fetch(PARENT_URL, { cache: "no-store" });
+          const html = await res.text();
+          const doc = new DOMParser().parseFromString(html, "text/html");
+
+          const style = doc.getElementById("ga4-shared-style");
+          if (style) {
+            const s = document.createElement("style");
+            s.textContent = style.textContent;
+            document.head.appendChild(s);
+          }
+
+          const js = doc.getElementById("ga4-shared-js");
+          if (js) (0, eval)(js.textContent);
+        }
+
+        window.GA4Parent.start({ mountId: "app", child: window.GA4_CHILD });
+      }
+
+      boot().catch((e) => {
+        console.error(e);
+        document.getElementById("app").innerHTML = '<div style="padding:24px;color:#d32f2f;">Falha ao carregar parent.html</div>';
+      });
+    })();
+  </script>
+</body>
+</html>

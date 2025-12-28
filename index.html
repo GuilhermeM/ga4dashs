@@ -46,6 +46,15 @@
 
           <!-- Products Section -->
           <div id="productsSection"></div>
+
+          <!-- Funnel Home Section -->
+          <div id="funnelHomeSection"></div>
+
+          <!-- Funnel Collection Section -->
+          <div id="funnelCollectionSection"></div>
+
+          <!-- Funnel Product Section -->
+          <div id="funnelProductSection"></div>
         `;
       },
 
@@ -61,7 +70,7 @@
 
         try {
           // Carrega todas as análises em paralelo
-          const [mdeData, userTypeData, channelsData, hourData, pageTypesData, statesData, countriesData, categoriesData, productsData] = await Promise.all([
+          const [mdeData, userTypeData, channelsData, hourData, pageTypesData, statesData, countriesData, categoriesData, productsData, funnelHomeData, funnelCollectionData, funnelProductData] = await Promise.all([
             api.queries.fetchMdeRows(propertyId),
             api.queries.fetchUserType(propertyId),
             api.queries.fetchChannels(propertyId, 15),
@@ -71,6 +80,9 @@
             api.queries.fetchCountries(propertyId, 15),
             api.queries.fetchItemTable(propertyId, "itemCategory", 15),
             api.queries.fetchItemTable(propertyId, "itemName", 25),
+            api.queries.fetchFunnelHome(propertyId),
+            api.queries.fetchFunnelCollection(propertyId),
+            api.queries.fetchFunnelProduct(propertyId),
           ]);
 
           // Renderiza MDE
@@ -99,6 +111,15 @@
 
           // Renderiza Products
           this.renderProducts(root, api, productsData);
+
+          // Renderiza Funnel Home
+          this.renderFunnelHome(root, api, funnelHomeData);
+
+          // Renderiza Funnel Collection
+          this.renderFunnelCollection(root, api, funnelCollectionData);
+
+          // Renderiza Funnel Product
+          this.renderFunnelProduct(root, api, funnelProductData);
 
           ui.setStatus("OK. Todas as análises carregadas.");
         } catch (e) {
@@ -860,6 +881,276 @@
           ]));
           const csv = api.toCsv(headers, rows);
           api.downloadText(`countries_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.csv`, csv, "text/csv;charset=utf-8");
+        };
+      },
+
+      renderFunnelHome: function (root, api, data) {
+        const section = root.querySelector("#funnelHomeSection");
+        section.innerHTML = `
+          <div class="sectionHeader printBreak" style="margin-top: 30px;">
+            <h2>Funnel Analysis: Home → Purchase</h2>
+            <div class="sectionActions">
+              <button id="dlFunnelHomeCsvBtn" class="ghost" disabled>CSV</button>
+            </div>
+          </div>
+
+          <div style="margin-top:16px; padding:14px; background:#f8f8f8; border:1px solid #e0e0e0; border-radius:8px;">
+            <div style="display:flex; gap:24px; flex-wrap:wrap;">
+              <div>
+                <div style="font-size:13px; color:#666666;">Total Users (Entry)</div>
+                <div style="font-size:24px; font-weight:700; color:#1f1f1f;" id="fhTotalUsers">—</div>
+              </div>
+              <div>
+                <div style="font-size:13px; color:#666666;">Purchases (Exit)</div>
+                <div style="font-size:24px; font-weight:700; color:#2a4cff;" id="fhPurchases">—</div>
+              </div>
+              <div>
+                <div style="font-size:13px; color:#666666;">Overall CVR</div>
+                <div style="font-size:24px; font-weight:700; color:#2a4cff;" id="fhCVR">—</div>
+              </div>
+            </div>
+          </div>
+
+          <table>
+            <thead class="thead-blue">
+              <tr>
+                <th>Step</th>
+                <th class="right">Active Users</th>
+                <th class="right">Completion Rate</th>
+                <th class="right">Abandonments</th>
+                <th class="right">Abandonment Rate</th>
+              </tr>
+            </thead>
+            <tbody id="funnelHomeBody"></tbody>
+          </table>
+        `;
+
+        const totalUsers = data.steps[0]?.users || 0;
+        const purchases = data.steps[data.steps.length - 1]?.users || 0;
+        const cvr = totalUsers > 0 ? purchases / totalUsers : 0;
+
+        section.querySelector("#fhTotalUsers").textContent = api.fmtInt(totalUsers);
+        section.querySelector("#fhPurchases").textContent = api.fmtInt(purchases);
+        section.querySelector("#fhCVR").textContent = api.fmtPct(cvr);
+
+        const body = section.querySelector("#funnelHomeBody");
+        for (let i = 0; i < data.steps.length; i++) {
+          const step = data.steps[i];
+          const nextStep = data.steps[i + 1];
+
+          const completionRate = i === 0 ? 1 : (step.users / data.steps[0].users);
+          const abandonments = nextStep ? (step.users - nextStep.users) : 0;
+          const abandonmentRate = step.users > 0 ? (abandonments / step.users) : 0;
+
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${step.label}</td>
+            <td class="right">${api.fmtInt(step.users)}</td>
+            <td class="right">${api.fmtPct(completionRate)}</td>
+            <td class="right">${i < data.steps.length - 1 ? api.fmtInt(abandonments) : '—'}</td>
+            <td class="right">${i < data.steps.length - 1 ? api.fmtPct(abandonmentRate) : '—'}</td>
+          `;
+          body.appendChild(tr);
+        }
+
+        section.querySelector("#dlFunnelHomeCsvBtn").onclick = () => {
+          const headers = ["step", "active_users", "completion_rate_percent", "abandonments", "abandonment_rate_percent"];
+          const rows = data.steps.map((step, i) => {
+            const nextStep = data.steps[i + 1];
+            const completionRate = i === 0 ? 1 : (step.users / data.steps[0].users);
+            const abandonments = nextStep ? (step.users - nextStep.users) : 0;
+            const abandonmentRate = step.users > 0 ? (abandonments / step.users) : 0;
+
+            return [
+              step.label,
+              Math.round(step.users),
+              +((completionRate * 100).toFixed(2)),
+              i < data.steps.length - 1 ? Math.round(abandonments) : "",
+              i < data.steps.length - 1 ? +((abandonmentRate * 100).toFixed(2)) : ""
+            ];
+          });
+          const csv = api.toCsv(headers, rows);
+          api.downloadText(`funnel_home_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.csv`, csv, "text/csv;charset=utf-8");
+        };
+      },
+
+      renderFunnelCollection: function (root, api, data) {
+        const section = root.querySelector("#funnelCollectionSection");
+        section.innerHTML = `
+          <div class="sectionHeader printBreak" style="margin-top: 30px;">
+            <h2>Funnel Analysis: Collection → Purchase</h2>
+            <div class="sectionActions">
+              <button id="dlFunnelCollectionCsvBtn" class="ghost" disabled>CSV</button>
+            </div>
+          </div>
+
+          <div style="margin-top:16px; padding:14px; background:#f8f8f8; border:1px solid #e0e0e0; border-radius:8px;">
+            <div style="display:flex; gap:24px; flex-wrap:wrap;">
+              <div>
+                <div style="font-size:13px; color:#666666;">Total Users (Entry)</div>
+                <div style="font-size:24px; font-weight:700; color:#1f1f1f;" id="fcTotalUsers">—</div>
+              </div>
+              <div>
+                <div style="font-size:13px; color:#666666;">Purchases (Exit)</div>
+                <div style="font-size:24px; font-weight:700; color:#2a4cff;" id="fcPurchases">—</div>
+              </div>
+              <div>
+                <div style="font-size:13px; color:#666666;">Overall CVR</div>
+                <div style="font-size:24px; font-weight:700; color:#2a4cff;" id="fcCVR">—</div>
+              </div>
+            </div>
+          </div>
+
+          <table>
+            <thead class="thead-blue">
+              <tr>
+                <th>Step</th>
+                <th class="right">Active Users</th>
+                <th class="right">Completion Rate</th>
+                <th class="right">Abandonments</th>
+                <th class="right">Abandonment Rate</th>
+              </tr>
+            </thead>
+            <tbody id="funnelCollectionBody"></tbody>
+          </table>
+        `;
+
+        const totalUsers = data.steps[0]?.users || 0;
+        const purchases = data.steps[data.steps.length - 1]?.users || 0;
+        const cvr = totalUsers > 0 ? purchases / totalUsers : 0;
+
+        section.querySelector("#fcTotalUsers").textContent = api.fmtInt(totalUsers);
+        section.querySelector("#fcPurchases").textContent = api.fmtInt(purchases);
+        section.querySelector("#fcCVR").textContent = api.fmtPct(cvr);
+
+        const body = section.querySelector("#funnelCollectionBody");
+        for (let i = 0; i < data.steps.length; i++) {
+          const step = data.steps[i];
+          const nextStep = data.steps[i + 1];
+
+          const completionRate = i === 0 ? 1 : (step.users / data.steps[0].users);
+          const abandonments = nextStep ? (step.users - nextStep.users) : 0;
+          const abandonmentRate = step.users > 0 ? (abandonments / step.users) : 0;
+
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${step.label}</td>
+            <td class="right">${api.fmtInt(step.users)}</td>
+            <td class="right">${api.fmtPct(completionRate)}</td>
+            <td class="right">${i < data.steps.length - 1 ? api.fmtInt(abandonments) : '—'}</td>
+            <td class="right">${i < data.steps.length - 1 ? api.fmtPct(abandonmentRate) : '—'}</td>
+          `;
+          body.appendChild(tr);
+        }
+
+        section.querySelector("#dlFunnelCollectionCsvBtn").onclick = () => {
+          const headers = ["step", "active_users", "completion_rate_percent", "abandonments", "abandonment_rate_percent"];
+          const rows = data.steps.map((step, i) => {
+            const nextStep = data.steps[i + 1];
+            const completionRate = i === 0 ? 1 : (step.users / data.steps[0].users);
+            const abandonments = nextStep ? (step.users - nextStep.users) : 0;
+            const abandonmentRate = step.users > 0 ? (abandonments / step.users) : 0;
+
+            return [
+              step.label,
+              Math.round(step.users),
+              +((completionRate * 100).toFixed(2)),
+              i < data.steps.length - 1 ? Math.round(abandonments) : "",
+              i < data.steps.length - 1 ? +((abandonmentRate * 100).toFixed(2)) : ""
+            ];
+          });
+          const csv = api.toCsv(headers, rows);
+          api.downloadText(`funnel_collection_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.csv`, csv, "text/csv;charset=utf-8");
+        };
+      },
+
+      renderFunnelProduct: function (root, api, data) {
+        const section = root.querySelector("#funnelProductSection");
+        section.innerHTML = `
+          <div class="sectionHeader printBreak" style="margin-top: 30px;">
+            <h2>Funnel Analysis: Product → Purchase</h2>
+            <div class="sectionActions">
+              <button id="dlFunnelProductCsvBtn" class="ghost" disabled>CSV</button>
+            </div>
+          </div>
+
+          <div style="margin-top:16px; padding:14px; background:#f8f8f8; border:1px solid #e0e0e0; border-radius:8px;">
+            <div style="display:flex; gap:24px; flex-wrap:wrap;">
+              <div>
+                <div style="font-size:13px; color:#666666;">Total Users (Entry)</div>
+                <div style="font-size:24px; font-weight:700; color:#1f1f1f;" id="fpTotalUsers">—</div>
+              </div>
+              <div>
+                <div style="font-size:13px; color:#666666;">Purchases (Exit)</div>
+                <div style="font-size:24px; font-weight:700; color:#2a4cff;" id="fpPurchases">—</div>
+              </div>
+              <div>
+                <div style="font-size:13px; color:#666666;">Overall CVR</div>
+                <div style="font-size:24px; font-weight:700; color:#2a4cff;" id="fpCVR">—</div>
+              </div>
+            </div>
+          </div>
+
+          <table>
+            <thead class="thead-blue">
+              <tr>
+                <th>Step</th>
+                <th class="right">Active Users</th>
+                <th class="right">Completion Rate</th>
+                <th class="right">Abandonments</th>
+                <th class="right">Abandonment Rate</th>
+              </tr>
+            </thead>
+            <tbody id="funnelProductBody"></tbody>
+          </table>
+        `;
+
+        const totalUsers = data.steps[0]?.users || 0;
+        const purchases = data.steps[data.steps.length - 1]?.users || 0;
+        const cvr = totalUsers > 0 ? purchases / totalUsers : 0;
+
+        section.querySelector("#fpTotalUsers").textContent = api.fmtInt(totalUsers);
+        section.querySelector("#fpPurchases").textContent = api.fmtInt(purchases);
+        section.querySelector("#fpCVR").textContent = api.fmtPct(cvr);
+
+        const body = section.querySelector("#funnelProductBody");
+        for (let i = 0; i < data.steps.length; i++) {
+          const step = data.steps[i];
+          const nextStep = data.steps[i + 1];
+
+          const completionRate = i === 0 ? 1 : (step.users / data.steps[0].users);
+          const abandonments = nextStep ? (step.users - nextStep.users) : 0;
+          const abandonmentRate = step.users > 0 ? (abandonments / step.users) : 0;
+
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${step.label}</td>
+            <td class="right">${api.fmtInt(step.users)}</td>
+            <td class="right">${api.fmtPct(completionRate)}</td>
+            <td class="right">${i < data.steps.length - 1 ? api.fmtInt(abandonments) : '—'}</td>
+            <td class="right">${i < data.steps.length - 1 ? api.fmtPct(abandonmentRate) : '—'}</td>
+          `;
+          body.appendChild(tr);
+        }
+
+        section.querySelector("#dlFunnelProductCsvBtn").onclick = () => {
+          const headers = ["step", "active_users", "completion_rate_percent", "abandonments", "abandonment_rate_percent"];
+          const rows = data.steps.map((step, i) => {
+            const nextStep = data.steps[i + 1];
+            const completionRate = i === 0 ? 1 : (step.users / data.steps[0].users);
+            const abandonments = nextStep ? (step.users - nextStep.users) : 0;
+            const abandonmentRate = step.users > 0 ? (abandonments / step.users) : 0;
+
+            return [
+              step.label,
+              Math.round(step.users),
+              +((completionRate * 100).toFixed(2)),
+              i < data.steps.length - 1 ? Math.round(abandonments) : "",
+              i < data.steps.length - 1 ? +((abandonmentRate * 100).toFixed(2)) : ""
+            ];
+          });
+          const csv = api.toCsv(headers, rows);
+          api.downloadText(`funnel_product_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.csv`, csv, "text/csv;charset=utf-8");
         };
       }
     };

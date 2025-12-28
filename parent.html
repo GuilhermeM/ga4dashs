@@ -1189,6 +1189,339 @@
         };
       }
 
+      // ===== Funnel Reports (v1alpha) =====
+      // IMPORTANT: Adjust STORE_DOMAIN to match your Shopify store
+      const STORE_DOMAIN = "yourstore.com"; // Change this to your actual domain
+      const WITHIN_DURATION_SECONDS = 604800; // 7 days
+
+      async function runFunnelReport(propertyId, funnelSteps){
+        if (!state.accessToken) throw new Error("Sem accessToken (conecte primeiro).");
+
+        const url = `https://analyticsdata.googleapis.com/v1alpha/properties/${propertyId}:runFunnelReport`;
+        const payload = {
+          dateRanges: [DATE_RANGE],
+          funnelSpec: {
+            isOpenFunnel: false,
+            funnelSteps,
+            withinDuration: `${WITHIN_DURATION_SECONDS}s`
+          }
+        };
+
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${state.accessToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const text = await res.text();
+          if (res.status === 404 || text.includes("not found")) {
+            throw new Error("Funnel Report API (v1alpha) não disponível. Verifique se a API está habilitada na sua property.");
+          }
+          throw new Error(`Funnel API ${res.status}: ${text}`);
+        }
+
+        return res.json();
+      }
+
+      function parseFunnelResponse(report, stepLabels){
+        const steps = [];
+
+        if (!report.funnelTable || !report.funnelTable.rows || !report.funnelTable.rows[0]) {
+          // Empty funnel, return zero steps
+          stepLabels.forEach(label => steps.push({ label, users: 0 }));
+          return { steps };
+        }
+
+        const row = report.funnelTable.rows[0];
+        const funnelSteps = row.funnelStep || [];
+
+        stepLabels.forEach((label, i) => {
+          const stepData = funnelSteps[i];
+          const users = stepData && stepData.activeUsers ? Number(stepData.activeUsers) : 0;
+          steps.push({ label, users });
+        });
+
+        return { steps };
+      }
+
+      async function fetchFunnelHome(propertyId){
+        const stepLabels = ["Home", "Collection", "Product", "Cart", "Checkout", "Purchase"];
+        const funnelSteps = [
+          {
+            name: "Home",
+            filterExpression: {
+              filter: {
+                fieldName: "pageLocation",
+                stringFilter: {
+                  matchType: "FULL_REGEXP",
+                  value: `^https?://(www\\.)?${STORE_DOMAIN.replace(/\./g, "\\.")}/(\\?.*)?$`,
+                  caseSensitive: false
+                }
+              }
+            }
+          },
+          {
+            name: "Collection",
+            filterExpression: {
+              filter: {
+                fieldName: "pageLocation",
+                stringFilter: { matchType: "CONTAINS", value: "/collection", caseSensitive: false }
+              }
+            }
+          },
+          {
+            name: "Product",
+            filterExpression: {
+              filter: {
+                fieldName: "pageLocation",
+                stringFilter: { matchType: "CONTAINS", value: "/product", caseSensitive: false }
+              }
+            }
+          },
+          {
+            name: "Cart",
+            filterExpression: {
+              orGroup: {
+                expressions: [
+                  {
+                    filter: {
+                      fieldName: "eventName",
+                      stringFilter: { matchType: "EXACT", value: "add_to_cart", caseSensitive: false }
+                    }
+                  },
+                  {
+                    filter: {
+                      fieldName: "pageLocation",
+                      stringFilter: { matchType: "CONTAINS", value: "/cart", caseSensitive: false }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            name: "Checkout",
+            filterExpression: {
+              orGroup: {
+                expressions: [
+                  {
+                    filter: {
+                      fieldName: "eventName",
+                      stringFilter: { matchType: "EXACT", value: "begin_checkout", caseSensitive: false }
+                    }
+                  },
+                  {
+                    filter: {
+                      fieldName: "pageLocation",
+                      stringFilter: { matchType: "CONTAINS", value: "/checkout", caseSensitive: false }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            name: "Purchase",
+            filterExpression: {
+              orGroup: {
+                expressions: [
+                  {
+                    filter: {
+                      fieldName: "eventName",
+                      stringFilter: { matchType: "EXACT", value: "purchase", caseSensitive: false }
+                    }
+                  },
+                  {
+                    filter: {
+                      fieldName: "eventName",
+                      stringFilter: { matchType: "EXACT", value: "in_app_purchase", caseSensitive: false }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ];
+
+        const report = await runFunnelReport(propertyId, funnelSteps);
+        return parseFunnelResponse(report, stepLabels);
+      }
+
+      async function fetchFunnelCollection(propertyId){
+        const stepLabels = ["Collection", "Product", "Cart", "Checkout", "Purchase"];
+        const funnelSteps = [
+          {
+            name: "Collection",
+            filterExpression: {
+              filter: {
+                fieldName: "pageLocation",
+                stringFilter: { matchType: "CONTAINS", value: "/collection", caseSensitive: false }
+              }
+            }
+          },
+          {
+            name: "Product",
+            filterExpression: {
+              filter: {
+                fieldName: "pageLocation",
+                stringFilter: { matchType: "CONTAINS", value: "/product", caseSensitive: false }
+              }
+            }
+          },
+          {
+            name: "Cart",
+            filterExpression: {
+              orGroup: {
+                expressions: [
+                  {
+                    filter: {
+                      fieldName: "eventName",
+                      stringFilter: { matchType: "EXACT", value: "add_to_cart", caseSensitive: false }
+                    }
+                  },
+                  {
+                    filter: {
+                      fieldName: "pageLocation",
+                      stringFilter: { matchType: "CONTAINS", value: "/cart", caseSensitive: false }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            name: "Checkout",
+            filterExpression: {
+              orGroup: {
+                expressions: [
+                  {
+                    filter: {
+                      fieldName: "eventName",
+                      stringFilter: { matchType: "EXACT", value: "begin_checkout", caseSensitive: false }
+                    }
+                  },
+                  {
+                    filter: {
+                      fieldName: "pageLocation",
+                      stringFilter: { matchType: "CONTAINS", value: "/checkout", caseSensitive: false }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            name: "Purchase",
+            filterExpression: {
+              orGroup: {
+                expressions: [
+                  {
+                    filter: {
+                      fieldName: "eventName",
+                      stringFilter: { matchType: "EXACT", value: "purchase", caseSensitive: false }
+                    }
+                  },
+                  {
+                    filter: {
+                      fieldName: "eventName",
+                      stringFilter: { matchType: "EXACT", value: "in_app_purchase", caseSensitive: false }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ];
+
+        const report = await runFunnelReport(propertyId, funnelSteps);
+        return parseFunnelResponse(report, stepLabels);
+      }
+
+      async function fetchFunnelProduct(propertyId){
+        const stepLabels = ["Product", "Cart", "Checkout", "Purchase"];
+        const funnelSteps = [
+          {
+            name: "Product",
+            filterExpression: {
+              filter: {
+                fieldName: "pageLocation",
+                stringFilter: { matchType: "CONTAINS", value: "/product", caseSensitive: false }
+              }
+            }
+          },
+          {
+            name: "Cart",
+            filterExpression: {
+              orGroup: {
+                expressions: [
+                  {
+                    filter: {
+                      fieldName: "eventName",
+                      stringFilter: { matchType: "EXACT", value: "add_to_cart", caseSensitive: false }
+                    }
+                  },
+                  {
+                    filter: {
+                      fieldName: "pageLocation",
+                      stringFilter: { matchType: "CONTAINS", value: "/cart", caseSensitive: false }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            name: "Checkout",
+            filterExpression: {
+              orGroup: {
+                expressions: [
+                  {
+                    filter: {
+                      fieldName: "eventName",
+                      stringFilter: { matchType: "EXACT", value: "begin_checkout", caseSensitive: false }
+                    }
+                  },
+                  {
+                    filter: {
+                      fieldName: "pageLocation",
+                      stringFilter: { matchType: "CONTAINS", value: "/checkout", caseSensitive: false }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            name: "Purchase",
+            filterExpression: {
+              orGroup: {
+                expressions: [
+                  {
+                    filter: {
+                      fieldName: "eventName",
+                      stringFilter: { matchType: "EXACT", value: "purchase", caseSensitive: false }
+                    }
+                  },
+                  {
+                    filter: {
+                      fieldName: "eventName",
+                      stringFilter: { matchType: "EXACT", value: "in_app_purchase", caseSensitive: false }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ];
+
+        const report = await runFunnelReport(propertyId, funnelSteps);
+        return parseFunnelResponse(report, stepLabels);
+      }
+
       return {
         fetchMdeRows,
         fetchHourAnalysis,
@@ -1197,7 +1530,10 @@
         fetchItemTable,
         fetchChannels,
         fetchUserType,
-        fetchCountries
+        fetchCountries,
+        fetchFunnelHome,
+        fetchFunnelCollection,
+        fetchFunnelProduct
       };
     }
 
