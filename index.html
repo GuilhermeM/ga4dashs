@@ -32,6 +32,9 @@
           <!-- Hour Section -->
           <div id="hourSection"></div>
 
+          <!-- Weekday Section -->
+          <div id="weekdaySection"></div>
+
           <!-- Page Types Section -->
           <div id="pageTypesSection"></div>
 
@@ -70,11 +73,12 @@
 
         try {
           // Carrega todas as análises em paralelo
-          const [mdeData, userTypeData, channelsData, hourData, pageTypesData, statesData, countriesData, categoriesData, productsData, funnelHomeData, funnelCollectionData, funnelProductData] = await Promise.all([
+          const [mdeData, userTypeData, channelsData, hourData, weekdayData, pageTypesData, statesData, countriesData, categoriesData, productsData, funnelHomeData, funnelCollectionData, funnelProductData] = await Promise.all([
             api.queries.fetchMdeRows(propertyId),
             api.queries.fetchUserType(propertyId),
             api.queries.fetchChannels(propertyId, 15),
             api.queries.fetchHourAnalysis(propertyId),
+            api.queries.fetchWeekdayAnalysis(propertyId),
             api.queries.fetchPageTypes(propertyId),
             api.queries.fetchStates(propertyId, 15),
             api.queries.fetchCountries(propertyId, 15),
@@ -96,6 +100,9 @@
 
           // Renderiza Hour
           this.renderHour(root, api, hourData);
+
+          // Renderiza Weekday
+          this.renderWeekday(root, api, weekdayData);
 
           // Renderiza Page Types
           this.renderPageTypes(root, api, pageTypesData);
@@ -363,6 +370,88 @@
           ]));
           const csv = api.toCsv(headers, rows);
           api.downloadText(`hour_analysis_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.csv`, csv, "text/csv;charset=utf-8");
+        };
+      },
+
+      renderWeekday: function (root, api, data) {
+        const section = root.querySelector("#weekdaySection");
+        section.innerHTML = `
+          <div class="sectionHeader printBreak" style="margin-top: 30px;">
+            <h2>Weekday Analysis</h2>
+            <div class="sectionActions">
+              <button id="dlWeekdayCsvBtn" class="ghost" disabled>CSV</button>
+            </div>
+          </div>
+          <table>
+            <thead class="thead-blue">
+              <tr>
+                <th>Day of Week</th>
+                <th class="right">Revenue</th>
+                <th class="right">Revenue %</th>
+                <th class="right">Users</th>
+                <th class="right">Users %</th>
+                <th class="right">Transactions</th>
+                <th class="right">Transactions %</th>
+                <th class="right">uCVR</th>
+              </tr>
+            </thead>
+            <tbody id="weekdayBody"></tbody>
+          </table>
+          <div class="chartsWrap printBreak">
+            <div class="chartHolder"><div class="chartMount" id="weekdayRevenueChartMount"></div></div>
+            <div class="chartHolder"><div class="chartMount" id="weekdayEcvrChartMount"></div></div>
+            <div class="chartHolder"><div class="chartMount" id="weekdayUsersChartMount"></div></div>
+          </div>
+        `;
+
+        const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        const dayOrder = [1, 2, 3, 4, 5, 6, 0]; // Monday to Sunday
+        const getColor = api.charts.chartColorByWeekday;
+
+        const body = section.querySelector("#weekdayBody");
+        for (const dayIndex of dayOrder) {
+          const row = data.rows.find(r => r.dayOfWeek === dayIndex);
+          if (!row) continue;
+
+          const bgColor = getColor(dayIndex);
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td style="background:${bgColor}; color:#fff; font-weight:700;">${dayNames[row.dayOfWeek]}</td>
+            <td class="right">${api.fmtMoney(row.revenue)}</td>
+            <td class="right">${api.fmtPct(row.pctRevenue)}</td>
+            <td class="right">${api.fmtInt(row.users)}</td>
+            <td class="right">${api.fmtPct(row.pctUsers)}</td>
+            <td class="right">${api.fmtInt(row.tx)}</td>
+            <td class="right">${api.fmtPct(row.pctTx)}</td>
+            <td class="right">${api.fmtPct(row.ucr)}</td>
+          `;
+          body.appendChild(tr);
+        }
+
+        api.charts.renderWeekdayCharts(data, {
+          revenue: section.querySelector("#weekdayRevenueChartMount"),
+          ecvr: section.querySelector("#weekdayEcvrChartMount"),
+          users: section.querySelector("#weekdayUsersChartMount"),
+        });
+
+        section.querySelector("#dlWeekdayCsvBtn").onclick = () => {
+          const headers = ["day_of_week", "revenue", "revenue_pct", "users", "users_pct", "transactions", "transactions_pct", "ucvr"];
+          const rows = dayOrder.map(dayIndex => {
+            const r = data.rows.find(row => row.dayOfWeek === dayIndex);
+            if (!r) return null;
+            return [
+              dayNames[r.dayOfWeek],
+              +r.revenue.toFixed(2),
+              +(r.pctRevenue * 100).toFixed(2),
+              Math.round(r.users),
+              +(r.pctUsers * 100).toFixed(2),
+              Math.round(r.tx),
+              +(r.pctTx * 100).toFixed(2),
+              +(r.ucr * 100).toFixed(2)
+            ];
+          }).filter(r => r !== null);
+          const csv = api.toCsv(headers, rows);
+          api.downloadText(`weekday_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.csv`, csv, "text/csv;charset=utf-8");
         };
       },
 

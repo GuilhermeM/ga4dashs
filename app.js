@@ -14,6 +14,7 @@ import countriesFeature from "./features/countries.js";
 import pageTypesFeature from "./features/page-types.js";
 import userTypeFeature from "./features/user-type.js";
 import mdeFeature from "./features/mde.js";
+import weekdayFeature from "./features/weekday.js";
 
 // Config
 const CLIENT_ID = "458615975852-a3dqiafvnvqec91ojq10975uomcmrlcn.apps.googleusercontent.com";
@@ -23,6 +24,7 @@ const SCOPES = "https://www.googleapis.com/auth/analytics.readonly";
 const FEATURES = [
   mdeFeature,
   userTypeFeature,
+  weekdayFeature,
   channelsFeature,
   pageTypesFeature,
   statesFeature,

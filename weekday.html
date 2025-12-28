@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GA4 — Weekday Analysis</title>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    window.GA4_CHILD = {
+      id: "weekday",
+      state: { lastData: null, propertyId: null },
+
+      render: ({ mount }) => {
+        mount.innerHTML = `
+          <div class="sectionHeader printBreak" style="margin-top: 22px;">
+            <div>
+              <h2>Weekday Analysis</h2>
+              <p class="muted" style="margin:6px 0 0;">
+                Revenue, users, transactions and eCVR by day of week.
+              </p>
+            </div>
+            <div class="sectionActions">
+              <button id="dlWeekdayCsvBtn" class="ghost" disabled>CSV ↓</button>
+            </div>
+          </div>
+
+          <table>
+            <thead class="thead-blue">
+              <tr>
+                <th>Day of Week</th>
+                <th class="right">Revenue</th>
+                <th class="right">Revenue %</th>
+                <th class="right">Users</th>
+                <th class="right">Users %</th>
+                <th class="right">Transactions</th>
+                <th class="right">Transactions %</th>
+                <th class="right">uCVR</th>
+              </tr>
+            </thead>
+            <tbody id="weekdayBody">
+              <tr><td colspan="8" class="muted">Conecte e selecione uma property.</td></tr>
+            </tbody>
+          </table>
+
+          <div class="chartsWrap" style="grid-template-columns: 1fr;">
+            <div class="chartHolder">
+              <div class="chartActions">
+                <button class="ghost" id="dlWeekdayRevenueChartSvgBtn" disabled>SVG ↓</button>
+                <button class="ghost" id="dlWeekdayRevenueChartPngBtn" disabled>PNG ↓</button>
+              </div>
+              <div id="weekdayRevenueChartMount" class="chartMount"></div>
+            </div>
+
+            <div class="chartHolder">
+              <div class="chartActions">
+                <button class="ghost" id="dlWeekdayEcvrChartSvgBtn" disabled>SVG ↓</button>
+                <button class="ghost" id="dlWeekdayEcvrChartPngBtn" disabled>PNG ↓</button>
+              </div>
+              <div id="weekdayEcvrChartMount" class="chartMount"></div>
+            </div>
+
+            <div class="chartHolder">
+              <div class="chartActions">
+                <button class="ghost" id="dlWeekdayUsersChartSvgBtn" disabled>SVG ↓</button>
+                <button class="ghost" id="dlWeekdayUsersChartPngBtn" disabled>PNG ↓</button>
+              </div>
+              <div id="weekdayUsersChartMount" class="chartMount"></div>
+            </div>
+          </div>
+        `;
+      },
+
+      setDownloadsEnabled: function (on, { root, api }) {
+        root.querySelector("#dlWeekdayCsvBtn").disabled = !on;
+        root.querySelector("#dlWeekdayRevenueChartSvgBtn").disabled = !on;
+        root.querySelector("#dlWeekdayRevenueChartPngBtn").disabled = !on;
+        root.querySelector("#dlWeekdayEcvrChartSvgBtn").disabled = !on;
+        root.querySelector("#dlWeekdayEcvrChartPngBtn").disabled = !on;
+        root.querySelector("#dlWeekdayUsersChartSvgBtn").disabled = !on;
+        root.querySelector("#dlWeekdayUsersChartPngBtn").disabled = !on;
+
+        if (on && this.state.lastData && this.state.propertyId) {
+          const pid = api.safeFilePart(this.state.propertyId);
+          const ts = api.todayStamp();
+
+          root.querySelector("#dlWeekdayRevenueChartSvgBtn").onclick = () =>
+            api.downloadSvgFromMount("weekdayRevenueChartMount", `weekday_revenue_${pid}_${ts}.svg`);
+          root.querySelector("#dlWeekdayRevenueChartPngBtn").onclick = () =>
+            api.downloadPngFromMount("weekdayRevenueChartMount", `weekday_revenue_${pid}_${ts}.png`, { scale: 2 });
+
+          root.querySelector("#dlWeekdayEcvrChartSvgBtn").onclick = () =>
+            api.downloadSvgFromMount("weekdayEcvrChartMount", `weekday_ecvr_${pid}_${ts}.svg`);
+          root.querySelector("#dlWeekdayEcvrChartPngBtn").onclick = () =>
+            api.downloadPngFromMount("weekdayEcvrChartMount", `weekday_ecvr_${pid}_${ts}.png`, { scale: 2 });
+
+          root.querySelector("#dlWeekdayUsersChartSvgBtn").onclick = () =>
+            api.downloadSvgFromMount("weekdayUsersChartMount", `weekday_users_${pid}_${ts}.svg`);
+          root.querySelector("#dlWeekdayUsersChartPngBtn").onclick = () =>
+            api.downloadPngFromMount("weekdayUsersChartMount", `weekday_users_${pid}_${ts}.png`, { scale: 2 });
+        }
+      },
+
+      load: async function ({ propertyId, root, api, ui }) {
+        this.state.propertyId = propertyId;
+        ui.setStatus("Carregando análise de dia da semana…");
+
+        try {
+          const data = await api.queries.fetchWeekdayAnalysis(propertyId);
+          this.state.lastData = data;
+
+          const body = root.querySelector("#weekdayBody");
+          body.innerHTML = "";
+
+          const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+          const dayOrder = [1, 2, 3, 4, 5, 6, 0]; // Monday to Sunday
+
+          // Get color function from api.charts
+          const getColor = api.charts.chartColorByWeekday;
+
+          for (const dayIndex of dayOrder) {
+            const row = data.rows.find(r => r.dayOfWeek === dayIndex);
+            if (!row) continue;
+
+            const bgColor = getColor(dayIndex);
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td style="background:${bgColor}; color:#fff; font-weight:700;">${dayNames[row.dayOfWeek]}</td>
+              <td class="right">${api.fmtMoney(row.revenue)}</td>
+              <td class="right">${api.fmtPct(row.pctRevenue)}</td>
+              <td class="right">${api.fmtInt(row.users)}</td>
+              <td class="right">${api.fmtPct(row.pctUsers)}</td>
+              <td class="right">${api.fmtInt(row.tx)}</td>
+              <td class="right">${api.fmtPct(row.pctTx)}</td>
+              <td class="right">${api.fmtPct(row.ucr)}</td>
+            `;
+            body.appendChild(tr);
+          }
+
+          // Render charts
+          api.charts.renderWeekdayCharts(data, {
+            revenue: root.querySelector("#weekdayRevenueChartMount"),
+            ecvr: root.querySelector("#weekdayEcvrChartMount"),
+            users: root.querySelector("#weekdayUsersChartMount")
+          });
+
+          // CSV download
+          root.querySelector("#dlWeekdayCsvBtn").onclick = () => {
+            const headers = ["day_of_week", "revenue", "revenue_pct", "users", "users_pct", "transactions", "transactions_pct", "ucvr"];
+            const rows = dayOrder.map(dayIndex => {
+              const r = data.rows.find(row => row.dayOfWeek === dayIndex);
+              if (!r) return null;
+              return [
+                dayNames[r.dayOfWeek],
+                +r.revenue.toFixed(2),
+                +(r.pctRevenue * 100).toFixed(2),
+                Math.round(r.users),
+                +(r.pctUsers * 100).toFixed(2),
+                Math.round(r.tx),
+                +(r.pctTx * 100).toFixed(2),
+                +(r.ucr * 100).toFixed(2)
+              ];
+            }).filter(r => r !== null);
+            const csv = api.toCsv(headers, rows);
+            api.downloadText(`weekday_${api.safeFilePart(propertyId)}_${api.todayStamp()}.csv`, csv, "text/csv;charset=utf-8");
+          };
+
+          ui.setStatus("OK.");
+        } catch (e) {
+          console.error(e);
+          ui.setStatus("Erro ao carregar análise de dia da semana: " + (e.message || String(e)), true);
+        }
+      }
+    };
+  </script>
+
+  <script>
+    // ===== Loader: pull parent.html and boot =====
+    (function(){
+      const PARENT_URL = "./parent.html";
+
+      async function boot(){
+        if (!window.GA4Parent) {
+          const res = await fetch(PARENT_URL, { cache: "no-store" });
+          const html = await res.text();
+          const doc = new DOMParser().parseFromString(html, "text/html");
+
+          const style = doc.getElementById("ga4-shared-style");
+          if (style) {
+            const s = document.createElement("style");
+            s.textContent = style.textContent;
+            document.head.appendChild(s);
+          }
+
+          const js = doc.getElementById("ga4-shared-js");
+          if (js) (0, eval)(js.textContent);
+        }
+
+        window.GA4Parent.start({ mountId: "app", child: window.GA4_CHILD });
+      }
+
+      boot().catch((e) => {
+        console.error(e);
+        document.getElementById("app").innerHTML = '<div style="padding:24px;color:#d32f2f;">Falha ao carregar parent.html</div>';
+      });
+    })();
+  </script>
+</body>
+</html>
