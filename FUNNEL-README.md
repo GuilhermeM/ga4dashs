@@ -10,33 +10,9 @@ This dashboard now includes 3 funnel analysis pages that track conversion throug
 
 All funnels are also aggregated in `index.html` for a consolidated view.
 
-## Important: Configure Your Domain
+## No Configuration Required!
 
-**CRITICAL**: Before using the funnel reports, you MUST configure your store domain in `parent.html`.
-
-### Steps to Configure:
-
-1. Open `parent.html` in a text editor
-2. Find line ~1194 where it says:
-   ```javascript
-   const STORE_DOMAIN = "yourstore.com"; // Change this to your actual domain
-   ```
-3. Replace `"yourstore.com"` with your actual Shopify store domain (e.g., `"mystore.myshopify.com"` or `"example.com"`)
-4. Save the file
-
-### Example Configuration:
-
-For a Shopify store at `vibecoding.myshopify.com`:
-
-```javascript
-const STORE_DOMAIN = "vibecoding.myshopify.com";
-```
-
-For a custom domain at `example.com`:
-
-```javascript
-const STORE_DOMAIN = "example.com";
-```
+The funnel analysis works **out of the box** without any domain configuration. The Home step uses `pagePath` exactly matching "/" which works for any website automatically.
 
 ## How Funnel Steps Work
 
@@ -44,7 +20,7 @@ const STORE_DOMAIN = "example.com";
 
 Each funnel step uses filters to identify user actions:
 
-- **Home**: Exact match on your homepage URL (requires domain config)
+- **Home**: `pagePath` exactly equals "/" (homepage only, no query params)
 - **Collection**: Any page containing "/collection" in the URL
 - **Product**: Any page containing "/product" in the URL
 - **Cart**: Either `add_to_cart` event OR page containing "/cart"
@@ -156,36 +132,50 @@ All pages use the same OAuth flow and date range selector as other dashboard ana
 **Cause**: No users matched the filter criteria
 **Solution**: Verify your URL patterns match your actual site structure
 
-### 2. Domain Not Matching
+### 2. Homepage with Query Parameters
 
-**Cause**: `STORE_DOMAIN` in parent.html doesn't match your actual domain
-**Solution**: Update `STORE_DOMAIN` to match your site (see configuration above)
+**Cause**: Your homepage has query parameters (e.g., `/?utm_source=google`)
+**Solution**: These are excluded by design. Use `pageLocation` with CONTAINS "/" if you need to include them
 
 ### 3. Events Not Tracking
 
 **Cause**: GA4 events (`add_to_cart`, `begin_checkout`, `purchase`) not firing
 **Solution**: Check your GA4 implementation and verify events in GA4 DebugView
 
-### 4. HTTP vs HTTPS Mismatch
+### 4. Homepage Not Tracking
 
-**Cause**: Home step uses regex that matches both, but your site only uses one
-**Solution**: The default regex `^https?://` handles both. If issues persist, check your pageLocation values in GA4 reports.
+**Cause**: Your homepage uses a different path structure
+**Solution**: The default uses `pagePath = "/"`. Check your actual `pagePath` values in GA4 reports.
 
 ## Advanced: URL Pattern Matching
 
-The Home step uses a **full regex** pattern:
+### Home Step
+
+Uses `pagePath` with EXACT match for "/":
 
 ```javascript
-`^https?://(www\\.)?${STORE_DOMAIN.replace(/\./g, "\\.")}/(\\?.*)?$`
+{
+  fieldName: "pagePath",
+  stringFilter: { matchType: "EXACT", value: "/" }
+}
 ```
 
-This matches:
-- `http://yourstore.com/`
-- `https://yourstore.com/`
-- `https://www.yourstore.com/`
-- `https://yourstore.com/?utm_source=google`
+This matches **only** the homepage without query parameters:
+- ✅ Matches: `/` (clean homepage)
+- ❌ Excludes: `/?utm_source=google` (has query params)
+- ❌ Excludes: `/about` (different path)
 
-Other steps use simpler `CONTAINS` matching for flexibility.
+**Why pagePath instead of pageLocation?**
+- `pagePath` = just the path part (e.g., "/", "/products")
+- `pageLocation` = full URL with domain and query params
+- Using `pagePath` makes it domain-agnostic and cleaner
+
+### Other Steps
+
+Use `pageLocation` with `CONTAINS` matching for flexibility:
+- Works across all domains
+- Matches anywhere in the URL
+- More forgiving for different URL structures
 
 ## Support
 

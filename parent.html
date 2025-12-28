@@ -1190,8 +1190,6 @@
       }
 
       // ===== Funnel Reports (v1alpha) =====
-      // IMPORTANT: Adjust STORE_DOMAIN to match your Shopify store
-      const STORE_DOMAIN = "yourstore.com"; // Change this to your actual domain
       const WITHIN_DURATION_SECONDS = 604800; // 7 days
 
       async function runFunnelReport(propertyId, funnelSteps){
@@ -1255,10 +1253,10 @@
             name: "Home",
             filterExpression: {
               filter: {
-                fieldName: "pageLocation",
+                fieldName: "pagePath",
                 stringFilter: {
-                  matchType: "FULL_REGEXP",
-                  value: `^https?://(www\\.)?${STORE_DOMAIN.replace(/\./g, "\\.")}/(\\?.*)?$`,
+                  matchType: "EXACT",
+                  value: "/",
                   caseSensitive: false
                 }
               }
