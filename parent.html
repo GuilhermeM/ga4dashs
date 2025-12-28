@@ -1192,12 +1192,12 @@
       // ===== Funnel Reports (v1alpha) =====
       const WITHIN_DURATION_SECONDS = 604800; // 7 days
 
-      async function runFunnelReport(propertyId, funnelSteps){
-        if (!state.accessToken) throw new Error("Sem accessToken (conecte primeiro).");
+      async function runFunnelReport(accessToken, dateRange, propertyId, funnelSteps){
+        if (!accessToken) throw new Error("Sem accessToken (conecte primeiro).");
 
         const url = `https://analyticsdata.googleapis.com/v1alpha/properties/${propertyId}:runFunnelReport`;
         const payload = {
-          dateRanges: [DATE_RANGE],
+          dateRanges: [dateRange],
           funnelSpec: {
             isOpenFunnel: false,
             funnelSteps,
@@ -1208,7 +1208,7 @@
         const res = await fetch(url, {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${state.accessToken}`,
+            Authorization: `Bearer ${accessToken}`,
             "Content-Type": "application/json"
           },
           body: JSON.stringify(payload)
@@ -1345,7 +1345,7 @@
           }
         ];
 
-        const report = await runFunnelReport(propertyId, funnelSteps);
+        const report = await api.runFunnelReport(propertyId, funnelSteps);
         return parseFunnelResponse(report, stepLabels);
       }
 
@@ -1435,7 +1435,7 @@
           }
         ];
 
-        const report = await runFunnelReport(propertyId, funnelSteps);
+        const report = await api.runFunnelReport(propertyId, funnelSteps);
         return parseFunnelResponse(report, stepLabels);
       }
 
@@ -1516,7 +1516,7 @@
           }
         ];
 
-        const report = await runFunnelReport(propertyId, funnelSteps);
+        const report = await api.runFunnelReport(propertyId, funnelSteps);
         return parseFunnelResponse(report, stepLabels);
       }
 
@@ -1738,6 +1738,11 @@
         runReport: (propertyId, body) => {
           if (!state.accessToken) throw new Error("Sem accessToken (conecte primeiro).");
           return runReport(state.accessToken, DATE_RANGE, propertyId, body);
+        },
+
+        runFunnelReport: (propertyId, funnelSteps) => {
+          if (!state.accessToken) throw new Error("Sem accessToken (conecte primeiro).");
+          return runFunnelReport(state.accessToken, DATE_RANGE, propertyId, funnelSteps);
         },
 
         queries: null
