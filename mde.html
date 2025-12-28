@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GA4 — MDE</title>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    // ===== Child module (only MDE) =====
+    window.GA4_CHILD = {
+      id: "mde",
+      state: { lastRows: null, propertyId: null, pagination: null },
+
+      render: ({ mount }) => {
+        mount.innerHTML = `
+          <div class="sectionHeader">
+            <h2>Metrics by page type (select last 4 weeks)</h2>
+            <div class="sectionActions">
+              <button id="dlMdeCsvBtn" class="ghost" disabled>CSV</button>
+            </div>
+          </div>
+
+          <table>
+            <thead class="thead-green">
+              <tr>
+                <th>Page type</th>
+                <th class="right">Users</th>
+                <th class="right">Users Weekly</th>
+                <th class="right">Transactions</th>
+                <th class="right">Weekly Transactions</th>
+                <th class="right">CVR%</th>
+              </tr>
+            </thead>
+            <tbody id="mdeBody">
+              <tr><td colspan="6" class="muted">Conecte e selecione uma property.</td></tr>
+            </tbody>
+          </table>
+          <div id="mdePagination"></div>
+        `;
+      },
+
+      setDownloadsEnabled: function (on, { root }) {
+        const btn = root.querySelector("#dlMdeCsvBtn");
+        if (btn) btn.disabled = !on;
+      },
+
+      load: async function ({ propertyId, root, api, ui }) {
+        this.state = this.state || {};
+        this.state.propertyId = propertyId;
+
+        ui.setStatus("Carregando MDE…");
+
+        const rows = await api.queries.fetchMdeRows(propertyId);
+        this.state.lastRows = rows;
+
+        // Create pagination
+        this.state.pagination = api.createPagination(rows, 10);
+
+        const renderPage = () => {
+          const body = root.querySelector("#mdeBody");
+          body.innerHTML = "";
+
+          const pageRows = this.state.pagination.getPageItems();
+          for (const r of pageRows) {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${r.label}</td>
+              <td class="right">${api.fmtInt(r.users)}</td>
+              <td class="right">${api.fmtInt(r.weeklyUsers)}</td>
+              <td class="right">${api.fmtInt(r.transactions)}</td>
+              <td class="right">${api.fmtInt(r.weeklyTransactions)}</td>
+              <td class="right">${api.fmtPct(r.cvr)}</td>
+            `;
+            body.appendChild(tr);
+          }
+
+          api.renderPaginationControls("mdePagination", this.state.pagination, renderPage);
+        };
+
+        renderPage();
+
+        const btn = root.querySelector("#dlMdeCsvBtn");
+        btn.onclick = () => {
+          if (!this.state.lastRows || !this.state.propertyId) return;
+          const headers = ["page_type","total_users","weekly_users","transactions","weekly_transactions","cvr_percent"];
+          const rowsCsv = this.state.lastRows.map(r => ([
+            r.label,
+            Math.round(r.users),
+            +(r.weeklyUsers.toFixed(2)),
+            Math.round(r.transactions),
+            +(r.weeklyTransactions.toFixed(2)),
+            +((r.cvr * 100).toFixed(2)),
+          ]));
+          const csv = api.toCsv(headers, rowsCsv);
+          api.downloadText(`mde_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.csv`, csv, "text/csv;charset=utf-8");
+        };
+
+        ui.setStatus("OK.");
+      }
+    };
+  </script>
+
+  <script>
+    // ===== Loader: pull parent.html and boot =====
+    (function(){
+      const PARENT_URL = "./parent.html";
+
+      async function boot(){
+        if (!window.GA4Parent) {
+          const res = await fetch(PARENT_URL, { cache: "no-store" });
+          const html = await res.text();
+          const doc = new DOMParser().parseFromString(html, "text/html");
+
+          const style = doc.getElementById("ga4-shared-style");
+          if (style) {
+            const s = document.createElement("style");
+            s.textContent = style.textContent;
+            document.head.appendChild(s);
+          }
+
+          const js = doc.getElementById("ga4-shared-js");
+          if (js) (0, eval)(js.textContent);
+        }
+
+        window.GA4Parent.start({ mountId: "app", child: window.GA4_CHILD });
+      }
+
+      boot().catch((e) => {
+        console.error(e);
+        document.getElementById("app").innerHTML = '<div style="padding:24px;color:#fff;">Falha ao carregar parent.html</div>';
+      });
+    })();
+  </script>
+</body>
+</html>

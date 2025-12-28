@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GA4 — MDE + Hour Analysis</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+
+<body>
+  <div class="card" id="printRoot">
+    <div class="btnRow">
+      <button id="connectBtn" disabled>Conectar ao Google Analytics</button>
+      <button id="reconnectBtn" class="secondary" disabled>Reconectar</button>
+      <button id="dlAllPdfBtn" class="secondary" disabled>Salvar tudo (PDF)</button>
+
+      <div class="dateCtrl" id="dateCtrl">
+        <span class="muted" style="margin:0;">Date range</span>
+        <input id="startDateInput" type="date" class="dateInput">
+        <span class="muted" style="margin:0;">→</span>
+        <input id="endDateInput" type="date" class="dateInput">
+        <button id="applyDateBtn" class="ghost" disabled>Aplicar</button>
+      </div>
+    </div>
+
+    <h1 style="margin-top:14px;">A/B tests pre-test analysis — GA4</h1>
+    <p>Intervalo: <span class="pill" id="startPill">—</span> → <span class="pill" id="endPill">—</span></p>
+
+    <div class="row" id="propertyRow" style="display:none;">
+      <select id="propertySelect"></select>
+      <span class="pill" id="propertyIdPill"></span>
+      <span class="tag" id="rangeTag">—</span>
+    </div>
+
+    <div class="status" id="statusBox">Carregando…</div>
+
+    <!-- ====== MDE TABLE ====== -->
+    <div class="sectionHeader">
+      <h2>Metrics by page type (select last 4 weeks)</h2>
+      <div class="sectionActions">
+        <button id="dlMdeCsvBtn" class="ghost" disabled>CSV</button>
+      </div>
+    </div>
+
+    <table>
+      <thead class="thead-green">
+        <tr>
+          <th>Page type</th>
+          <th class="right">Users</th>
+          <th class="right">Total users weekly</th>
+          <th class="right">Transact.</th>
+          <th class="right">Weekly purchases</th>
+          <th class="right">CVR%</th>
+        </tr>
+      </thead>
+      <tbody id="mdeBody">
+        <tr><td colspan="6" class="muted">Conecte e selecione uma property.</td></tr>
+      </tbody>
+    </table>
+
+    <!-- ====== HOUR ANALYSIS ====== -->
+    <div class="sectionHeader printBreak">
+      <div>
+        <h2>Hour Analysis</h2>
+        <p class="muted" style="margin:6px 0 0;">
+          Dimension: <span class="pill">hour</span> • Metrics: <span class="pill">totalRevenue</span>, <span class="pill">totalUsers</span>, <span class="pill">transactions</span>
+        </p>
+      </div>
+      <div class="sectionActions">
+        <button id="dlHourCsvBtn" class="ghost" disabled>CSV</button>
+      </div>
+    </div>
+
+    <table>
+      <thead class="thead-blue">
+        <tr>
+          <th>Hour</th>
+          <th class="right">Rev.</th>
+          <th class="right">% Rev.</th>
+          <th class="right">Users</th>
+          <th class="right">% Users</th>
+          <th class="right">Transact.</th>
+          <th class="right">% Transact.</th>
+          <th class="right">uCVR</th>
+        </tr>
+      </thead>
+      <tbody id="hourBody">
+        <tr><td colspan="8" class="muted">Conecte e selecione uma property.</td></tr>
+      </tbody>
+    </table>
+
+    <!-- ====== CHARTS (SVG) ====== -->
+    <div class="chartsWrap printBreak">
+      <div class="chartHolder">
+        <div class="chartActions">
+          <button id="dlRevenueSvgBtn" class="ghost" disabled>SVG</button>
+          <button id="dlRevenuePngBtn" class="ghost" disabled>PNG</button>
+        </div>
+        <div class="chartMount" id="chartRevenueMount"></div>
+      </div>
+
+      <div class="chartHolder">
+        <div class="chartActions">
+          <button id="dlEcvrSvgBtn" class="ghost" disabled>SVG</button>
+          <button id="dlEcvrPngBtn" class="ghost" disabled>PNG</button>
+        </div>
+        <div class="chartMount" id="chartEcvrMount"></div>
+      </div>
+
+      <div class="chartHolder">
+        <div class="chartActions">
+          <button id="dlUsersSvgBtn" class="ghost" disabled>SVG</button>
+          <button id="dlUsersPngBtn" class="ghost" disabled>PNG</button>
+        </div>
+        <div class="chartMount" id="chartUsersMount"></div>
+      </div>
+    </div>
+
+    <!-- ====== PAGE TYPES ====== -->
+    <div class="sectionHeader printBreak" style="margin-top: 22px;">
+      <div>
+        <h2>Análise por tipo de página</h2>
+        <p class="muted" style="margin:6px 0 0;">
+          Dimension filters em <span class="pill">pageLocation</span> + clusters por evento (<span class="pill">add_to_cart</span>, <span class="pill">begin_checkout</span>)
+        </p>
+      </div>
+      <div class="sectionActions">
+        <button id="dlPageTypesCsvBtn" class="ghost" disabled>CSV</button>
+      </div>
+    </div>
+
+    <table>
+      <thead class="thead-green">
+        <tr>
+          <th>Tipo de página</th>
+          <th class="right">Sessions</th>
+          <th class="right">% Sessions</th>
+          <th class="right">Bounce</th>
+          <th class="right">Avg. Sess. Dur.</th>
+        </tr>
+      </thead>
+      <tbody id="pageTypesBody">
+        <tr><td colspan="5" class="muted">Conecte e selecione uma property.</td></tr>
+      </tbody>
+    </table>
+
+    <!-- ====== STATES ====== -->
+    <div class="sectionHeader printBreak" style="margin-top: 22px;">
+      <div>
+        <h2>Análise por estado</h2>
+        <p class="muted" style="margin:6px 0 0;">
+          Dimension: <span class="pill">region</span> (State/Region)
+        </p>
+      </div>
+      <div class="sectionActions">
+        <button id="dlStatesCsvBtn" class="ghost" disabled>CSV</button>
+        <button id="dlStatesSheetsBtn" class="ghost" disabled>Google Sheets</button>
+        <button id="dlStatesDownloadBtn" class="ghost" disabled>Download</button>
+      </div>
+    </div>
+
+    <table>
+      <thead class="thead-green">
+        <tr>
+          <th>State (Region)</th>
+          <th class="right">Users</th>
+          <th class="right">Users %</th>
+          <th class="right">Rev.</th>
+          <th class="right">% Rev.</th>
+          <th class="right">Transact.</th>
+          <th class="right">AOV</th>
+          <th class="right">Bounce</th>
+          <th class="right">Avg. Sess. Dur.</th>
+        </tr>
+      </thead>
+      <tbody id="statesBody">
+        <tr><td colspan="9" class="muted">Conecte e selecione uma property.</td></tr>
+      </tbody>
+    </table>
+
+    <!-- ====== FEATURE 2: PRODUCT CATEGORY ANALYSIS ====== -->
+    <div class="sectionHeader printBreak" style="margin-top: 22px;">
+      <div>
+        <h2>Product Category Analysis</h2>
+        <p class="muted" style="margin:6px 0 0;">
+          Dimension: <span class="pill">itemCategory</span> • Users: tenta <span class="pill">activeUsers</span> e faz fallback para <span class="pill">itemViewEvents</span> quando incompatível
+        </p>
+      </div>
+      <div class="sectionActions">
+        <button id="dlCatCsvBtn" class="ghost" disabled>CSV</button>
+        <button id="dlCatSheetsBtn" class="ghost" disabled>Google Sheets</button>
+        <button id="dlCatDownloadBtn" class="ghost" disabled>Download</button>
+      </div>
+    </div>
+
+    <table>
+      <thead class="thead-green">
+        <tr>
+          <th>Product Category</th>
+          <th class="right">Users</th>
+          <th class="right">Users %</th>
+          <th class="right">Rev.</th>
+          <th class="right">% Rev.</th>
+          <th class="right">ATC</th>
+          <th class="right">Checkout</th>
+          <th class="right">Items Purchased</th>
+          <th class="right">CVR</th>
+          <th class="right">AOV</th>
+          <th class="right">RPU</th>
+        </tr>
+      </thead>
+      <tbody id="catBody">
+        <tr><td colspan="11" class="muted">Conecte e selecione uma property.</td></tr>
+      </tbody>
+    </table>
+
+    <!-- ====== FEATURE 3: PRODUCT ANALYSIS ====== -->
+    <div class="sectionHeader printBreak" style="margin-top: 22px;">
+      <div>
+        <h2>Product Analysis</h2>
+        <p class="muted" style="margin:6px 0 0;">
+          Dimension: <span class="pill">itemName</span> • Users: tenta <span class="pill">activeUsers</span> e faz fallback para <span class="pill">itemViewEvents</span> quando incompatível
+        </p>
+      </div>
+      <div class="sectionActions">
+        <button id="dlProdCsvBtn" class="ghost" disabled>CSV</button>
+      </div>
+    </div>
+
+    <table>
+      <thead class="thead-green">
+        <tr>
+          <th>Product (Item Name)</th>
+          <th class="right">Users</th>
+          <th class="right">Users %</th>
+          <th class="right">Rev.</th>
+          <th class="right">% Rev.</th>
+          <th class="right">ATC</th>
+          <th class="right">Checkout</th>
+          <th class="right">Items Purchased</th>
+          <th class="right">CVR</th>
+          <th class="right">AOV</th>
+          <th class="right">RPU</th>
+        </tr>
+      </thead>
+      <tbody id="prodBody">
+        <tr><td colspan="11" class="muted">Conecte e selecione uma property.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script src="main.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GA4 — Product categories</title>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    window.GA4_CHILD = {
+      id: "product-categories",
+      state: { lastData: null, propertyId: null, pagination: null },
+
+      render: ({ mount }) => {
+        mount.innerHTML = `
+          <div class="sectionHeader printBreak" style="margin-top: 22px;">
+            <div>
+              <h2>Product Category Analysis</h2>
+              <p class="muted" style="margin:6px 0 0;">
+                Dimension: <span class="pill">itemCategory</span>
+                • Users: tenta <span class="pill">activeUsers</span> e faz fallback para <span class="pill">itemViewEvents</span>
+              </p>
+            </div>
+            <div class="sectionActions">
+              <button id="dlCatCsvBtn" class="ghost" disabled>CSV</button>
+              <button id="dlCatSheetsBtn" class="ghost" disabled>Google Sheets</button>
+              <button id="dlCatDownloadBtn" class="ghost" disabled>Download</button>
+            </div>
+          </div>
+
+          <table>
+            <thead class="thead-green">
+              <tr>
+                <th>Product Category</th>
+                <th class="right">Users</th>
+                <th class="right">Users %</th>
+                <th class="right">Rev.</th>
+                <th class="right">% Rev.</th>
+                <th class="right">ATC</th>
+                <th class="right">Checkout</th>
+                <th class="right">CVR</th>
+                <th class="right">AOV</th>
+                <th class="right">RPU</th>
+              </tr>
+            </thead>
+            <tbody id="catBody">
+              <tr><td colspan="10" class="muted">Conecte e selecione uma property.</td></tr>
+            </tbody>
+          </table>
+          <div id="productCategoriesPagination"></div>
+        `;
+      },
+
+      setDownloadsEnabled: function (on, { root }) {
+        const ids = ["dlCatCsvBtn","dlCatSheetsBtn","dlCatDownloadBtn"];
+        for (const id of ids) {
+          const el = root.querySelector("#" + id);
+          if (el) el.disabled = !on;
+        }
+      },
+
+      load: async function ({ propertyId, root, api, ui }) {
+        this.state.propertyId = propertyId;
+        ui.setStatus("Carregando Product categories…");
+
+        const data = await api.queries.fetchItemTable(propertyId, "itemCategory", 15);
+        this.state.lastData = data;
+
+        // Create pagination
+        this.state.pagination = api.createPagination(data.rows, 10);
+
+        const renderPage = () => {
+          const body = root.querySelector("#catBody");
+          body.innerHTML = "";
+
+          const pageRows = this.state.pagination.getPageItems();
+          for (const r of pageRows) {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${r.label}</td>
+              <td class="right">${api.fmtInt(r.users)}</td>
+              <td class="right">${api.fmtPct(r.pctUsers)}</td>
+              <td class="right">${api.fmtMoney(r.revenue)}</td>
+              <td class="right">${api.fmtPct(r.pctRevenue)}</td>
+              <td class="right">${api.fmtInt(r.addToCarts)}</td>
+              <td class="right">${api.fmtInt(r.beginCheckouts)}</td>
+              <td class="right">${api.fmtPct(r.cvr)}</td>
+              <td class="right">${api.fmtMoney(r.aov)}</td>
+              <td class="right">${api.fmtMoney(r.rpu)}</td>
+            `;
+            body.appendChild(tr);
+          }
+
+          const trTotal = document.createElement("tr");
+          trTotal.className = "totalRow";
+          trTotal.innerHTML = `
+            <td>Totals</td>
+            <td class="right">${api.fmtInt(data.totals.users)}</td>
+            <td class="right">${data.totals.users > 0 ? "100.00%" : "0.00%"}</td>
+            <td class="right">${api.fmtMoney(data.totals.revenue)}</td>
+            <td class="right">${data.totals.revenue > 0 ? "100.00%" : "0.00%"}</td>
+            <td class="right">—</td>
+            <td class="right">—</td>
+            <td class="right">—</td>
+            <td class="right">—</td>
+            <td class="right">—</td>
+          `;
+          body.appendChild(trTotal);
+
+          api.renderPaginationControls("productCategoriesPagination", this.state.pagination, renderPage);
+        };
+
+        renderPage();
+
+        const headers = [
+          "product_category","users_metric","users","pct_users","revenue","pct_revenue",
+          "add_to_carts","begin_checkouts","cvr_percent","aov","rpu"
+        ];
+        const rows = data.rows.map(r => ([
+          r.label,
+          data.usersMetric,
+          Math.round(r.users),
+          +((r.pctUsers * 100).toFixed(2)),
+          +(Number(r.revenue).toFixed(2)),
+          +((r.pctRevenue * 100).toFixed(2)),
+          Math.round(r.addToCarts),
+          Math.round(r.beginCheckouts),
+          +((r.cvr * 100).toFixed(2)),
+          +(Number(r.aov).toFixed(2)),
+          +(Number(r.rpu).toFixed(2)),
+        ]));
+
+        root.querySelector("#dlCatCsvBtn").onclick = () => {
+          const csv = api.toCsv(headers, rows);
+          api.downloadText(`product_categories_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.csv`, csv, "text/csv;charset=utf-8");
+        };
+
+        root.querySelector("#dlCatSheetsBtn").onclick = async () => {
+          const csv = api.toCsv(headers, rows);
+          await api.openSheetsAndCopy(csv);
+        };
+
+        root.querySelector("#dlCatDownloadBtn").onclick = () => {
+          const tsv = api.toTsv(headers, rows);
+          api.downloadText(`product_categories_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.tsv`, tsv, "text/tab-separated-values;charset=utf-8");
+        };
+
+        ui.setStatus("OK.\nUsers metric: " + data.usersMetric);
+      }
+    };
+  </script>
+
+  <script>
+    (function(){
+      const PARENT_URL = "./parent.html";
+
+      async function boot(){
+        if (!window.GA4Parent) {
+          const res = await fetch(PARENT_URL, { cache: "no-store" });
+          const html = await res.text();
+          const doc = new DOMParser().parseFromString(html, "text/html");
+
+          const style = doc.getElementById("ga4-shared-style");
+          if (style) {
+            const s = document.createElement("style");
+            s.textContent = style.textContent;
+            document.head.appendChild(s);
+          }
+
+          const js = doc.getElementById("ga4-shared-js");
+          if (js) (0, eval)(js.textContent);
+        }
+
+        window.GA4Parent.start({ mountId: "app", child: window.GA4_CHILD });
+      }
+
+      boot().catch((e) => {
+        console.error(e);
+        document.getElementById("app").innerHTML = '<div style="padding:24px;color:#fff;">Falha ao carregar parent.html</div>';
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1573 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GA4 — parent shell</title>
+
+  <!-- Shared CSS (children will extract this block by id) -->
+  <style id="ga4-shared-style">
+    :root { font-family: Arial, Helvetica, sans-serif; }
+    body { margin: 0; padding: 24px; background: #f5f5f5; color: #1f1f1f; }
+    .card {
+      max-width: 1180px; margin: 0 auto; padding: 20px;
+      background: #ffffff; border: 1px solid #e0e0e0; border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.08);
+    }
+
+    h1 { margin: 0 0 10px; font-size: 18px; color: #1f1f1f; }
+    h2 { margin: 0; font-size: 28px; color: #1f1f1f; }
+    p { margin: 6px 0 14px; color: #666666; line-height: 1.35; }
+
+    .btnRow { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    button {
+      cursor: pointer; border: 0; border-radius: 8px;
+      padding: 12px 14px; font-weight: 600;
+      background: #2a4cff; color: #ffffff;
+    }
+    button.secondary { background: #e8e8e8; color: #1f1f1f; border: 1px solid #d0d0d0; }
+    button.ghost {
+      background: transparent; color: #2a4cff; border: 1px solid #d0d0d0;
+      padding: 8px 10px; border-radius: 8px; font-weight: 600;
+    }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+
+    .dateCtrl{
+      margin-left: auto;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .dateInput{
+      background: #ffffff;
+      color: #1f1f1f;
+      border: 1px solid #d0d0d0;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+    select, .pill {
+      background: #ffffff; color: #1f1f1f;
+      border: 1px solid #d0d0d0; border-radius: 8px;
+      padding: 10px 12px;
+    }
+    select { min-width: 460px; }
+    .pill { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; background: #f0f0f0; }
+    .tag { display: inline-block; padding: 4px 10px; border-radius: 999px; border: 1px solid #d0d0d0; background:#f8f8f8; color:#666666; font-size:12px; }
+
+    .status {
+      margin-top: 12px; padding: 10px 12px; border-radius: 8px;
+      background: #f8f8f8; border: 1px solid #e0e0e0; color: #666666;
+      white-space: pre-wrap;
+    }
+    .danger { color: #d32f2f; }
+
+    .sectionHeader {
+      margin-top: 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px;
+    }
+    .sectionActions { display: flex; gap: 8px; align-items: center; }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      margin-top: 14px;
+      overflow: hidden;
+      border: 1px solid #e0e0e0;
+      border-radius: 10px;
+      background: #ffffff;
+    }
+    thead th {
+      text-align: left;
+      padding: 12px 12px;
+      color: #ffffff;
+      font-weight: 700;
+      border-bottom: 1px solid #1f6fde;
+      white-space: nowrap;
+    }
+    .thead-green th { background: #2a4cff; }
+    .thead-blue  th { background: #2a4cff; }
+
+    tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #f0f0f0;
+      color: #1f1f1f;
+      white-space: nowrap;
+    }
+    tbody tr:last-child td { border-bottom: 0; }
+    .right { text-align: right; }
+    .muted { color: #888888; font-size: 13px; }
+    .totalRow td { background: #f8f8f8; font-weight: 700; }
+
+    /* Pagination */
+    .pagination-btn {
+      cursor: pointer;
+      border: 1px solid #d0d0d0;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-weight: 600;
+      background: #ffffff;
+      color: #2a4cff;
+      font-size: 16px;
+    }
+    .pagination-btn:hover:not(:disabled) {
+      background: #f0f0f0;
+    }
+    .pagination-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    /* Hour cell coloring (ONLY hour column) */
+    .hourCell {
+      font-weight: 900;
+      color: #ffffff;
+      text-align: center;
+      width: 70px;
+      border-right: 1px solid #1c2438;
+    }
+    .h0_5   { background: #FF6D01; }
+    .h6_11  { background: #BF9000; }
+    .h12_17 { background: #4385F4; }
+    .h18_23 { background: #A78EF3; }
+
+    /* Charts */
+    .chartsWrap { margin-top: 18px; display: grid; gap: 14px; }
+    .chartHolder {
+      position: relative;
+      border-radius: 12px; overflow: hidden;
+      border: 1px solid #26304a; background: #0d1220;
+    }
+    .chartActions {
+      position: absolute;
+      top: 10px; right: 10px;
+      z-index: 2;
+      display: flex; gap: 8px;
+    }
+    .chartMount svg { display:block; width:100%; height:auto; }
+
+    /* Nav */
+    .navRow {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .navRow a {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid #3a476a;
+      color: #e9eefc;
+      text-decoration: none;
+      font-weight: 800;
+      background: transparent;
+    }
+    .navRow a.active {
+      background: #26304a;
+      border-color: #4b7dff;
+    }
+
+    /* Print / PDF */
+    @media print {
+      body { background: #ffffff !important; color: #000 !important; padding: 0 !important; }
+      .card { max-width: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background:#fff !important; }
+      .btnRow, .row, .sectionActions, .chartActions, .status, .navRow { display: none !important; }
+      table { border-color: #cfcfcf !important; background: #fff !important; }
+      thead th { color: #000 !important; }
+      tbody td { color: #000 !important; border-bottom-color: #e6e6e6 !important; }
+      .totalRow td { background: #f3f3f3 !important; }
+      .muted { color: #444 !important; }
+      .chartHolder { border-color: #cfcfcf !important; background: #fff !important; }
+      .chartHolder svg rect[fill="#ffffff"] { fill: #ffffff !important; }
+      .chartsWrap { gap: 10px !important; }
+      .printBreak { break-before: page; page-break-before: always; }
+    }
+  </style>
+
+  <!-- Shared JS (children will extract this block by id and eval it) -->
+  <script id="ga4-shared-js" type="text/plain">
+  (function(){
+    if (window.GA4Parent) return;
+
+    const DEFAULTS = {
+      CLIENT_ID: "458615975852-a3dqiafvnvqec91ojq10975uomcmrlcn.apps.googleusercontent.com",
+      SCOPES: "https://www.googleapis.com/auth/analytics.readonly",
+      WEEKS: 4,
+      PARENT_URL: "./parent.html"
+    };
+
+    function ensureGisClientScript(){
+      if (document.querySelector('script[data-ga4-gis="1"]')) return;
+      const s = document.createElement("script");
+      s.src = "https://accounts.google.com/gsi/client";
+      s.async = true;
+      s.defer = true;
+      s.dataset.ga4Gis = "1";
+      document.head.appendChild(s);
+    }
+
+    function $(root, id){ return root.querySelector("#" + id); }
+
+    function fmtInt(n){ return (Number.isFinite(n) ? Math.round(n).toLocaleString("en-US") : "—"); }
+    function fmtMoney(n){
+      return (Number.isFinite(n)
+        ? ("$" + Number(n).toLocaleString("en-US",{ minimumFractionDigits:2, maximumFractionDigits:2 }))
+        : "—");
+    }
+    function fmtPct(x){ return (Number.isFinite(x) ? (x * 100).toFixed(2) + "%" : "—"); }
+    function fmtDurationSec(seconds){
+      if (!Number.isFinite(seconds) || seconds < 0) return "—";
+      const total = Math.round(seconds);
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return m + "m " + String(s).padStart(2,"0") + "s";
+    }
+
+    function toISODate(d){
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth()+1).padStart(2,"0");
+      const dd = String(d.getDate()).padStart(2,"0");
+      return yyyy + "-" + mm + "-" + dd;
+    }
+
+    function todayStamp(){
+      const d = new Date();
+      return toISODate(d);
+    }
+    function safeFilePart(s){
+      return String(s || "")
+        .replace(/[^a-z0-9_-]+/gi, "_")
+        .replace(/^_+|_+$/g, "");
+    }
+    function downloadBlob(filename, blob){
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+    function downloadText(filename, text, mime){
+      downloadBlob(filename, new Blob([text], { type: mime || "text/plain;charset=utf-8" }));
+    }
+
+    function csvEscape(val){
+      const s = val == null ? "" : String(val);
+      if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g,'""') + '"';
+      return s;
+    }
+    function toCsv(headers, rows){
+      const head = headers.map(csvEscape).join(",");
+      const body = rows.map(r => r.map(csvEscape).join(",")).join("\n");
+      return head + "\n" + body + "\n";
+    }
+    function toTsv(headers, rows){
+      const head = headers.map(v => String(v ?? "")).join("\t");
+      const body = rows.map(r => r.map(v => String(v ?? "")).join("\t")).join("\n");
+      return head + "\n" + body + "\n";
+    }
+
+    async function copyTextToClipboard(text){
+      try { await navigator.clipboard.writeText(text); return true; } catch (_) { return false; }
+    }
+    async function openSheetsAndCopy(text){
+      const ok = await copyTextToClipboard(text);
+      window.open("https://docs.google.com/spreadsheets/u/0/create", "_blank", "noopener,noreferrer");
+      if (ok) alert("CSV copiado. No Google Sheets: File > Import > Paste, ou cole direto na célula A1.");
+      else prompt("Copie o CSV abaixo e importe no Google Sheets (File > Import > Paste):", text);
+    }
+
+    function serializeSvg(svgEl){
+      if (!svgEl) return null;
+      if (!svgEl.getAttribute("xmlns")) svgEl.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      const s = new XMLSerializer().serializeToString(svgEl);
+      return s.startsWith("<?xml") ? s : '<?xml version="1.0" encoding="UTF-8"?>\n' + s;
+    }
+
+    function downloadSvgFromMount(root, mountId, filename){
+      const svg = root.querySelector("#" + mountId + " svg");
+      const s = serializeSvg(svg);
+      if (!s) return;
+      downloadText(filename, s, "image/svg+xml;charset=utf-8");
+    }
+
+    function getSvgSizeFromViewBox(svg){
+      const vb = (svg.getAttribute("viewBox") || "").trim();
+      if (vb) {
+        const parts = vb.split(/\s+/).map(Number);
+        if (parts.length === 4 && parts.every(Number.isFinite)) return { w: parts[2], h: parts[3] };
+      }
+      const w = Number(svg.getAttribute("width")) || 1171;
+      const h = Number(svg.getAttribute("height")) || 371;
+      return { w, h };
+    }
+
+    async function downloadPngFromMount(root, mountId, filename, opts){
+      const svg = root.querySelector("#" + mountId + " svg");
+      if (!svg) return;
+
+      const scale = (opts && Number.isFinite(opts.scale)) ? opts.scale : 2;
+      const sz = getSvgSizeFromViewBox(svg);
+
+      const svgText = serializeSvg(svg);
+      if (!svgText) return;
+
+      const svgBlob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
+      const svgUrl = URL.createObjectURL(svgBlob);
+
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.decoding = "async";
+
+      try {
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+          img.src = svgUrl;
+        });
+      } catch (e) {
+        URL.revokeObjectURL(svgUrl);
+        console.error(e);
+        return;
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(sz.w * scale);
+      canvas.height = Math.round(sz.h * scale);
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) { URL.revokeObjectURL(svgUrl); return; }
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(img, 0, 0, sz.w, sz.h);
+
+      URL.revokeObjectURL(svgUrl);
+
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        downloadBlob(filename, blob);
+      }, "image/png");
+    }
+
+    // ===== SVG chart helpers (shared) =====
+    const SLOT_COLORS = {
+      madrugada: "#FF6D01",
+      manha:     "#BF9000",
+      tarde:     "#4385F4",
+      noite:     "#A78EF3",
+    };
+    function chartColorByHour(h){
+      if (h >= 0 && h <= 5) return SLOT_COLORS.madrugada;
+      if (h >= 6 && h <= 11) return SLOT_COLORS.manha;
+      if (h >= 12 && h <= 17) return SLOT_COLORS.tarde;
+      return SLOT_COLORS.noite;
+    }
+    function hourClass(h){
+      if (h >= 0 && h <= 5) return "h0_5";
+      if (h >= 6 && h <= 11) return "h6_11";
+      if (h >= 12 && h <= 17) return "h12_17";
+      return "h18_23";
+    }
+    function svgEl(tag, attrs){
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const k in attrs) el.setAttribute(k, String(attrs[k]));
+      return el;
+    }
+    function buildTicksPercent(maxPct, opts){
+      if (!Number.isFinite(maxPct) || maxPct <= 0) return { max: 1, ticks: [0,0.25,0.5,0.75,1] };
+
+      const targetFill = (opts && opts.targetFill != null) ? opts.targetFill : 0.78;
+      const minExtra   = (opts && opts.minExtra != null) ? opts.minExtra : (maxPct < 5 ? 0.20 : 0.50);
+
+      let yMax = maxPct / targetFill;
+      yMax = Math.max(yMax, maxPct + minExtra);
+
+      let inc;
+      if (yMax <= 1) inc = 0.05;
+      else if (yMax <= 3) inc = 0.10;
+      else if (yMax <= 10) inc = 0.25;
+      else if (yMax <= 25) inc = 0.50;
+      else inc = 1;
+
+      yMax = Math.ceil(yMax / inc) * inc;
+      if (maxPct / yMax > targetFill) yMax += inc;
+
+      const ticks = [0,0.25,0.5,0.75,1].map(f => +(f * yMax).toFixed(2));
+      return { max: yMax, ticks };
+    }
+    function buildTicksUsers(maxUsers){
+      if (!Number.isFinite(maxUsers) || maxUsers <= 0) return { max: 10, ticks: [0,2.5,5,7.5,10] };
+
+      const steps = [50,100,200,500,1000,2000,5000,10000,20000,50000];
+      let step = 100;
+      for (const s of steps) { if (maxUsers <= s * 5) { step = s; break; } }
+
+      let yMax = Math.ceil(maxUsers / step) * step;
+      if (maxUsers / yMax > 0.88) yMax += step;
+
+      const ticks = [0,0.25,0.5,0.75,1].map(f => Math.round(f * yMax));
+      return { max: yMax, ticks };
+    }
+
+    function renderBarChartSVG(params){
+      const W = 1171, H = 371;
+      const margin = { top: 54, right: 24, bottom: 52, left: 78 };
+      const plotW = W - margin.left - margin.right;
+      const plotH = H - margin.top - margin.bottom;
+      const originX = margin.left;
+      const originY = margin.top + plotH;
+
+      const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H });
+
+      svg.appendChild(svgEl("rect", { x: 0.5, y: 0.5, width: W-1, height: H-1, fill: "#ffffff", stroke: "#bdbdbd" }));
+      svg.appendChild(svgEl("text", { x: 18, y: 30, fill: "#6e6e6e", "font-size": 20, "font-weight": 600 })).textContent = params.title;
+
+      for (const t of params.yTicks) {
+        const y = margin.top + (1 - (t / params.yMax)) * plotH;
+        svg.appendChild(svgEl("line", { x1: originX, y1: y, x2: originX + plotW, y2: y, stroke: "#d9d9d9", "stroke-width": 1 }));
+
+        const lbl = svgEl("text", { x: originX - 10, y: y + 4, fill: "#5a5a5a", "font-size": 12, "text-anchor": "end" });
+        lbl.textContent = params.yTickFormatter(t);
+        svg.appendChild(lbl);
+      }
+
+      svg.appendChild(svgEl("line", { x1: originX, y1: originY, x2: originX + plotW, y2: originY, stroke: "#000", "stroke-width": 1 }));
+
+      const yText = svgEl("text", {
+        x: 18, y: margin.top + plotH/2,
+        fill: "#000", "font-size": 12,
+        transform: "rotate(-90 18 " + (margin.top + plotH/2) + ")",
+        "text-anchor": "middle"
+      });
+      yText.textContent = params.yLabel;
+      svg.appendChild(yText);
+
+      const xText = svgEl("text", { x: originX + plotW/2, y: H - 18, fill: "#000", "font-size": 12, "font-weight": 600, "text-anchor": "middle" });
+      xText.textContent = params.xLabel;
+      svg.appendChild(xText);
+
+      const n = params.values.length;
+      const slot = plotW / n;
+      const barW = slot * 0.60;
+
+      for (let i = 0; i < n; i++) {
+        const v = params.values[i];
+        const color = params.barColorFn(i);
+        const x = originX + i * slot + (slot - barW)/2;
+        const h = Math.max(0, (v / params.yMax) * plotH);
+        const y = originY - h;
+
+        svg.appendChild(svgEl("rect", { x, y, width: barW, height: h, fill: color, rx: 2, ry: 2 }));
+
+        const isInside = !!params.labelInsideBars;
+        const labelY = isInside ? Math.min(originY - 6, y + 14) : Math.max(margin.top + 14, y - 12);
+        const labelFill = isInside ? "#ffffff" : params.labelColorFn(i);
+
+        const label = svgEl("text", { x: x + barW/2, y: labelY, fill: labelFill, "font-size": 12, "font-weight": 700, "text-anchor": "middle" });
+        label.textContent = params.valueLabels[i];
+        svg.appendChild(label);
+
+        const xl = svgEl("text", { x: x + barW/2, y: originY + 20, fill: "#000", "font-size": 11, "text-anchor": "middle" });
+        xl.textContent = String(i);
+        svg.appendChild(xl);
+      }
+
+      if (Array.isArray(params.slotAnnotations)) {
+        for (const a of params.slotAnnotations) {
+          const startCenter = originX + a.start * slot + slot/2;
+          const endCenter   = originX + a.end * slot + slot/2;
+          const midX = (startCenter + endCenter) / 2;
+
+          const rangeX1 = originX + a.start * slot;
+          const rangeX2 = originX + (a.end + 1) * slot;
+          svg.appendChild(svgEl("line", { x1: rangeX1, y1: margin.top + 6, x2: rangeX2, y2: margin.top + 6, stroke: a.color, "stroke-width": 3, "stroke-linecap": "round", opacity: 0.35 }));
+
+          const t1 = svgEl("text", { x: midX, y: margin.top + 26, fill: "#303030", "font-size": 16, "font-weight": 700, "text-anchor": "middle" });
+          t1.textContent = a.title;
+          svg.appendChild(t1);
+
+          const t2 = svgEl("text", { x: midX, y: margin.top + 46, fill: a.color, "font-size": 14, "font-weight": 800, "text-anchor": "middle" });
+          t2.textContent = a.pct;
+          svg.appendChild(t2);
+        }
+      }
+
+      const mount = params.mountEl;
+      mount.innerHTML = "";
+      mount.appendChild(svg);
+    }
+
+    function sumRange(arr, start, end){
+      let s = 0;
+      for (let i = start; i <= end; i++) s += (arr[i] || 0);
+      return s;
+    }
+
+    function renderHourCharts(root, hourData, mounts){
+      const rows = hourData.rows;
+
+      const revenueAbs = rows.map(r => r.revenue);
+      const usersAbs   = rows.map(r => r.users);
+      const txAbs      = rows.map(r => r.tx);
+
+      const pctRevenue = rows.map(r => r.pctRevenue * 100);
+      const ecvrPct    = rows.map(r => r.ucr * 100);
+      const users      = usersAbs;
+
+      const rTicks = buildTicksPercent(Math.max.apply(null, pctRevenue.concat([0])), { targetFill: 0.80, minExtra: 0.30 });
+      const cTicks = buildTicksPercent(Math.max.apply(null, ecvrPct.concat([0])),   { targetFill: 0.76, minExtra: 0.25 });
+      const uTicks = buildTicksUsers(Math.max.apply(null, users.concat([0])));
+
+      const pctLabel2 = (v) => (Number.isFinite(v) ? v.toFixed(2) + "%" : "0.00%");
+      const numLabelUS = (v) => (Number.isFinite(v) ? Math.round(v).toLocaleString("en-US") : "0");
+
+      const ranges = [
+        { start: 0,  end: 5,  title: "madrugada", color: SLOT_COLORS.madrugada },
+        { start: 6,  end: 11, title: "manhã",     color: SLOT_COLORS.manha },
+        { start: 12, end: 17, title: "tarde",     color: SLOT_COLORS.tarde },
+        { start: 18, end: 23, title: "noite",     color: SLOT_COLORS.noite },
+      ];
+
+      const totalRevenueAbs = revenueAbs.reduce((a,b) => a + b, 0) || 0;
+      const slotAnnotationsRevenue = ranges.map(rg => {
+        const slotSum = sumRange(revenueAbs, rg.start, rg.end);
+        const pct = totalRevenueAbs > 0 ? (slotSum / totalRevenueAbs) * 100 : 0;
+        return { start: rg.start, end: rg.end, title: rg.title, color: rg.color, pct: Math.round(pct).toFixed(0) + "%" };
+      });
+
+      renderBarChartSVG({
+        mountEl: mounts.revenue,
+        title: "Revenue share by hour of day",
+        yLabel: "Revenue share",
+        xLabel: "Hour",
+        values: pctRevenue,
+        valueLabels: pctRevenue.map(pctLabel2),
+        yMax: rTicks.max,
+        yTicks: rTicks.ticks,
+        yTickFormatter: (t) => t.toFixed(2) + "%",
+        barColorFn: (i) => chartColorByHour(i),
+        labelColorFn: (i) => chartColorByHour(i),
+        labelInsideBars: false,
+        slotAnnotations: slotAnnotationsRevenue
+      });
+
+      const slotAnnotationsEcvr = ranges.map(rg => {
+        const slotTx = sumRange(txAbs, rg.start, rg.end);
+        const slotUsers = sumRange(usersAbs, rg.start, rg.end);
+        const slotEcvr = slotUsers > 0 ? (slotTx / slotUsers) * 100 : 0;
+        return { start: rg.start, end: rg.end, title: rg.title, color: rg.color, pct: slotEcvr.toFixed(2) + "%" };
+      });
+
+      renderBarChartSVG({
+        mountEl: mounts.ecvr,
+        title: "eCVR by hour of day",
+        yLabel: "eCVR",
+        xLabel: "Hour",
+        values: ecvrPct,
+        valueLabels: ecvrPct.map(pctLabel2),
+        yMax: cTicks.max,
+        yTicks: cTicks.ticks,
+        yTickFormatter: (t) => t.toFixed(2) + "%",
+        barColorFn: (i) => chartColorByHour(i),
+        labelColorFn: (i) => chartColorByHour(i),
+        labelInsideBars: false,
+        slotAnnotations: slotAnnotationsEcvr
+      });
+
+      const totalUsers = users.reduce((a,b) => a + b, 0) || 0;
+      const pctSlot = (slotSum) => totalUsers > 0 ? Math.round((slotSum / totalUsers) * 100).toFixed(0) + "%" : "0%";
+
+      const slotAnnotationsUsers = ranges.map(rg => ({
+        start: rg.start, end: rg.end, title: rg.title, color: rg.color, pct: pctSlot(sumRange(users, rg.start, rg.end))
+      }));
+
+      renderBarChartSVG({
+        mountEl: mounts.users,
+        title: "Users per hour of day",
+        yLabel: "Total users",
+        xLabel: "Hour",
+        values: users,
+        valueLabels: users.map(numLabelUS),
+        yMax: uTicks.max,
+        yTicks: uTicks.ticks,
+        yTickFormatter: (t) => Math.round(t).toLocaleString("en-US"),
+        barColorFn: (i) => chartColorByHour(i),
+        labelColorFn: (i) => chartColorByHour(i),
+        labelInsideBars: false,
+        slotAnnotations: slotAnnotationsUsers
+      });
+    }
+
+    // ===== GA4 API helpers (shared) =====
+    function getSingleMetricValue(reportJson, metricIndex){
+      const v = reportJson && reportJson.rows && reportJson.rows[0] && reportJson.rows[0].metricValues && reportJson.rows[0].metricValues[metricIndex] && reportJson.rows[0].metricValues[metricIndex].value;
+      return v ? Number(v) : 0;
+    }
+    function pickDimVal(r, idx, fallback){
+      const v = r && r.dimensionValues && r.dimensionValues[idx] && r.dimensionValues[idx].value;
+      return (v || (fallback || "(not set)")).trim();
+    }
+    function safeNumber(v, fallback){
+      const n = Number(v);
+      return Number.isFinite(n) ? n : (fallback || 0);
+    }
+
+    function makeStringFilter(fieldName, matchType, value){
+      return { filter: { fieldName, stringFilter: { matchType, value, caseSensitive: false } } };
+    }
+    function orGroup(expressions){ return { orGroup: { expressions } }; }
+    function notExpression(expr){ return { notExpression: expr }; }
+
+    // ===== Pagination Helpers =====
+    function createPagination(items, pageSize){
+      if (!pageSize) pageSize = 10;
+      let currentPage = 1;
+      const totalPages = Math.ceil(items.length / pageSize);
+
+      return {
+        getCurrentPage: () => currentPage,
+        getTotalPages: () => totalPages,
+        getPageItems: () => {
+          const start = (currentPage - 1) * pageSize;
+          const end = start + pageSize;
+          return items.slice(start, end);
+        },
+        nextPage: () => {
+          if (currentPage < totalPages) {
+            currentPage++;
+            return true;
+          }
+          return false;
+        },
+        prevPage: () => {
+          if (currentPage > 1) {
+            currentPage--;
+            return true;
+          }
+          return false;
+        },
+        goToPage: (page) => {
+          if (page >= 1 && page <= totalPages) {
+            currentPage = page;
+            return true;
+          }
+          return false;
+        },
+        hasNext: () => currentPage < totalPages,
+        hasPrev: () => currentPage > 1,
+      };
+    }
+
+    function renderPaginationControls(containerId, pagination, onPageChange){
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      const totalPages = pagination.getTotalPages();
+      const currentPage = pagination.getCurrentPage();
+
+      if (totalPages <= 1) {
+        container.innerHTML = '';
+        return;
+      }
+
+      container.innerHTML = `
+        <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; padding: 8px;">
+          <button
+            class="pagination-btn"
+            ${!pagination.hasPrev() ? 'disabled' : ''}
+            onclick="this.dispatchEvent(new CustomEvent('prev', {bubbles: true}))"
+          >←</button>
+          <span style="color: #666666; font-size: 13px;">
+            Page ${currentPage} / ${totalPages}
+          </span>
+          <button
+            class="pagination-btn"
+            ${!pagination.hasNext() ? 'disabled' : ''}
+            onclick="this.dispatchEvent(new CustomEvent('next', {bubbles: true}))"
+          >→</button>
+        </div>
+      `;
+
+      container.addEventListener('prev', () => {
+        if (pagination.prevPage()) {
+          onPageChange();
+        }
+      });
+
+      container.addEventListener('next', () => {
+        if (pagination.nextPage()) {
+          onPageChange();
+        }
+      });
+    }
+
+    // ===== Queries (shared) =====
+    function buildQueries(api){
+      const WEEKS = api.WEEKS;
+
+      const FIELD = "landingPagePlusQueryString";
+      const filters = {
+        homepage: makeStringFilter(FIELD, "EXACT", "/"),
+        collection: makeStringFilter(FIELD, "CONTAINS", "/collections"),
+        product: makeStringFilter(FIELD, "CONTAINS", "/products"),
+        checkout: makeStringFilter(FIELD, "CONTAINS", "/checkout"),
+        cart: makeStringFilter(FIELD, "CONTAINS", "/cart"),
+      };
+      function buildOtherFilter(){
+        const anyKnown = orGroup([filters.homepage, filters.collection, filters.product, filters.checkout, filters.cart]);
+        return notExpression(anyKnown);
+      }
+
+      async function fetchCategoryMetrics(propertyId, label, filterExpr){
+        const report = await api.runReport(propertyId, {
+          metrics: [{ name: "totalUsers" }, { name: "transactions" }],
+          dimensionFilter: filterExpr || undefined,
+        });
+
+        const users = getSingleMetricValue(report, 0);
+        const transactions = getSingleMetricValue(report, 1);
+
+        const weeklyUsers = users / WEEKS;
+        const weeklyTransactions = transactions / WEEKS;
+        const cvr = users > 0 ? (transactions / users) : 0;
+
+        return { label, users, weeklyUsers, transactions, weeklyTransactions, cvr };
+      }
+
+      async function fetchMdeRows(propertyId){
+        const otherFilter = buildOtherFilter();
+        const tasks = [
+          fetchCategoryMetrics(propertyId, "Product", filters.product),
+          fetchCategoryMetrics(propertyId, "Homepage", filters.homepage),
+          fetchCategoryMetrics(propertyId, "Checkout", filters.checkout),
+          fetchCategoryMetrics(propertyId, "Cart", filters.cart),
+          fetchCategoryMetrics(propertyId, "Collection", filters.collection),
+          fetchCategoryMetrics(propertyId, "Other", otherFilter),
+        ];
+        return Promise.all(tasks);
+      }
+
+      async function fetchHourAnalysis(propertyId){
+        const report = await api.runReport(propertyId, {
+          dimensions: [{ name: "hour" }],
+          metrics: [{ name: "totalRevenue" }, { name: "totalUsers" }, { name: "transactions" }],
+          orderBys: [{ dimension: { dimensionName: "hour" } }],
+        });
+
+        const rawRows = (report.rows || []).map(r => {
+          const hour = Number(r.dimensionValues && r.dimensionValues[0] && r.dimensionValues[0].value || 0);
+          const revenue = Number(r.metricValues && r.metricValues[0] && r.metricValues[0].value || 0);
+          const users = Number(r.metricValues && r.metricValues[1] && r.metricValues[1].value || 0);
+          const tx = Number(r.metricValues && r.metricValues[2] && r.metricValues[2].value || 0);
+          return { hour, revenue, users, tx };
+        });
+
+        const map = new Map(rawRows.map(r => [r.hour, r]));
+        const filled = [];
+        for (let h = 0; h < 24; h++) filled.push(map.get(h) || { hour: h, revenue: 0, users: 0, tx: 0 });
+
+        const totalRevenue = filled.reduce((s, r) => s + r.revenue, 0);
+        const totalUsers   = filled.reduce((s, r) => s + r.users, 0);
+        const totalTx      = filled.reduce((s, r) => s + r.tx, 0);
+
+        const rows = filled.map(r => ({
+          hour: r.hour,
+          revenue: r.revenue,
+          users: r.users,
+          tx: r.tx,
+          pctRevenue: totalRevenue > 0 ? r.revenue / totalRevenue : 0,
+          pctUsers: totalUsers > 0 ? r.users / totalUsers : 0,
+          pctTx: totalTx > 0 ? r.tx / totalTx : 0,
+          ucr: r.users > 0 ? r.tx / r.users : 0
+        }));
+
+        return {
+          totals: { totalRevenue, totalUsers, totalTx, totalUcr: totalUsers > 0 ? totalTx / totalUsers : 0 },
+          rows
+        };
+      }
+
+      // Page types
+      const PAGELOC = "pageLocation";
+      const EVENT = "eventName";
+
+      const pt_home = makeStringFilter(PAGELOC, "FULL_REGEXP", "^https?://[^/]+/(\\?.*)?$");
+
+      const pt_collection = orGroup([
+        makeStringFilter(PAGELOC, "CONTAINS", "/collection"),
+        makeStringFilter(PAGELOC, "CONTAINS", "/collections"),
+      ]);
+
+      const pt_product = orGroup([
+        makeStringFilter(PAGELOC, "CONTAINS", "/prodcuts"), // mantém (typo) + correto
+        makeStringFilter(PAGELOC, "CONTAINS", "/products"),
+      ]);
+
+      const pt_cart = orGroup([
+        makeStringFilter(PAGELOC, "CONTAINS", "/cart"),
+        makeStringFilter(EVENT, "EXACT", "add_to_cart"),
+      ]);
+
+      const pt_checkout = orGroup([
+        makeStringFilter(PAGELOC, "CONTAINS", "/checkout"),
+        makeStringFilter(EVENT, "EXACT", "begin_checkout"),
+      ]);
+
+      async function fetchPageTypeRow(propertyId, label, filterExpr){
+        const report = await api.runReport(propertyId, {
+          metrics: [
+            { name: "sessions" },
+            { name: "bounceRate" },
+            { name: "averageSessionDuration" },
+          ],
+          dimensionFilter: filterExpr || undefined,
+        });
+
+        return {
+          label,
+          sessions: getSingleMetricValue(report, 0),
+          bounceRate: getSingleMetricValue(report, 1),
+          avgSessionDuration: getSingleMetricValue(report, 2),
+        };
+      }
+
+      async function fetchPageTypes(propertyId){
+        const totals = await fetchPageTypeRow(propertyId, "Totals", null);
+        const rowsRaw = await Promise.all([
+          fetchPageTypeRow(propertyId, "Homepage",  pt_home),
+          fetchPageTypeRow(propertyId, "Collection", pt_collection),
+          fetchPageTypeRow(propertyId, "Product",   pt_product),
+          fetchPageTypeRow(propertyId, "Cart",      pt_cart),
+          fetchPageTypeRow(propertyId, "Checkout",  pt_checkout),
+        ]);
+
+        const totalSessions = totals.sessions || 0;
+        const rows = rowsRaw.map(r => ({ ...r, pctSessions: totalSessions > 0 ? (r.sessions / totalSessions) : 0 }));
+        return { totals: { ...totals, pctSessions: totalSessions > 0 ? 1 : 0 }, rows };
+      }
+
+      // States
+      async function fetchStatesTotals(propertyId){
+        const report = await api.runReport(propertyId, {
+          metrics: [
+            { name: "totalUsers" },
+            { name: "totalRevenue" },
+            { name: "transactions" },
+            { name: "averagePurchaseRevenue" },
+            { name: "bounceRate" },
+            { name: "averageSessionDuration" },
+          ],
+        });
+
+        return {
+          users: getSingleMetricValue(report, 0),
+          revenue: getSingleMetricValue(report, 1),
+          transactions: getSingleMetricValue(report, 2),
+          avgPurchaseRevenue: getSingleMetricValue(report, 3),
+          bounceRate: getSingleMetricValue(report, 4),
+          avgSessionDuration: getSingleMetricValue(report, 5),
+        };
+      }
+
+      async function fetchStates(propertyId, limit){
+        const totals = await fetchStatesTotals(propertyId);
+
+        const report = await api.runReport(propertyId, {
+          dimensions: [{ name: "region" }],
+          metrics: [
+            { name: "totalUsers" },
+            { name: "totalRevenue" },
+            { name: "transactions" },
+            { name: "averagePurchaseRevenue" },
+            { name: "bounceRate" },
+            { name: "averageSessionDuration" },
+          ],
+          orderBys: [{ metric: { metricName: "totalUsers" }, desc: true }],
+          limit: String(limit || 15),
+        });
+
+        const rows = (report.rows || []).map(r => {
+          const region = (r.dimensionValues && r.dimensionValues[0] && r.dimensionValues[0].value || "(not set)").trim();
+
+          const users = Number(r.metricValues && r.metricValues[0] && r.metricValues[0].value || 0);
+          const revenue = Number(r.metricValues && r.metricValues[1] && r.metricValues[1].value || 0);
+          const transactions = Number(r.metricValues && r.metricValues[2] && r.metricValues[2].value || 0);
+          const avgPurchaseRevenue = Number(r.metricValues && r.metricValues[3] && r.metricValues[3].value || 0);
+          const bounceRate = Number(r.metricValues && r.metricValues[4] && r.metricValues[4].value || 0);
+          const avgSessionDuration = Number(r.metricValues && r.metricValues[5] && r.metricValues[5].value || 0);
+
+          return {
+            region,
+            users,
+            pctUsers: totals.users > 0 ? users / totals.users : 0,
+            revenue,
+            pctRevenue: totals.revenue > 0 ? revenue / totals.revenue : 0,
+            transactions,
+            avgPurchaseRevenue,
+            bounceRate,
+            avgSessionDuration
+          };
+        });
+
+        return { totals, rows };
+      }
+
+      // Items (Category + Products) with fallback
+      async function runItemReportWithUsersFallback(propertyId, args){
+        const primaryUsersMetric = "activeUsers";
+        const fallbackUsersMetric = "itemViewEvents";
+
+        const base = {
+          dimensions: [{ name: args.dimensionName }],
+          metrics: [
+            { name: primaryUsersMetric },
+            { name: "itemRevenue" },
+            { name: "itemsAddedToCart" },
+            { name: "itemsCheckedOut" },
+            { name: "itemsPurchased" },
+          ],
+          orderBys: [{ metric: { metricName: args.orderMetric || "itemRevenue" }, desc: true }],
+          limit: String(args.limit || 15),
+        };
+
+        try {
+          const report = await api.runReport(propertyId, base);
+          return { usersMetric: primaryUsersMetric, report };
+        } catch (e) {
+          const msg = (e && e.message) ? e.message : String(e);
+          const likelyCompatIssue =
+            /incompatible|INVALID_ARGUMENT|Please remove|remove itemName|remove itemCategory|dimensions & metrics are incompatible/i.test(msg);
+
+          if (!likelyCompatIssue) throw e;
+
+          const report = await api.runReport(propertyId, {
+            ...base,
+            metrics: [
+              { name: fallbackUsersMetric },
+              { name: "itemRevenue" },
+              { name: "itemsAddedToCart" },
+              { name: "itemsCheckedOut" },
+              { name: "itemsPurchased" },
+            ],
+          });
+          return { usersMetric: fallbackUsersMetric, report };
+        }
+      }
+
+      async function fetchItemTotals(propertyId, usersMetric){
+        const report = await api.runReport(propertyId, {
+          metrics: [{ name: usersMetric }, { name: "itemRevenue" }],
+        });
+        return {
+          users: getSingleMetricValue(report, 0),
+          revenue: getSingleMetricValue(report, 1),
+        };
+      }
+
+      async function fetchItemTable(propertyId, dimensionName, limit){
+        const r = await runItemReportWithUsersFallback(propertyId, { dimensionName, limit, orderMetric: "itemRevenue" });
+        const totals = await fetchItemTotals(propertyId, r.usersMetric);
+
+        const rows = (r.report.rows || []).map(row => {
+          const label = pickDimVal(row, 0, "(not set)");
+
+          const users = Number(row.metricValues && row.metricValues[0] && row.metricValues[0].value || 0);
+          const revenue = Number(row.metricValues && row.metricValues[1] && row.metricValues[1].value || 0);
+          const addToCarts = Number(row.metricValues && row.metricValues[2] && row.metricValues[2].value || 0);
+          const beginCheckouts = Number(row.metricValues && row.metricValues[3] && row.metricValues[3].value || 0);
+          const itemsPurchased = Number(row.metricValues && row.metricValues[4] && row.metricValues[4].value || 0);
+
+          const pctUsers = totals.users > 0 ? users / totals.users : 0;
+          const pctRevenue = totals.revenue > 0 ? revenue / totals.revenue : 0;
+
+          const cvr = users > 0 ? (itemsPurchased / users) : 0;
+          const aov = itemsPurchased > 0 ? (revenue / itemsPurchased) : 0;
+          const rpu = users > 0 ? (revenue / users) : 0;
+
+          return { label, users, pctUsers, revenue, pctRevenue, addToCarts, beginCheckouts, cvr, aov, rpu };
+        });
+
+        return { usersMetric: r.usersMetric, totals, rows };
+      }
+
+      // Channels (sessionDefaultChannelGroup)
+      async function fetchChannelsTotals(propertyId){
+        const report = await api.runReport(propertyId, {
+          metrics: [
+            { name: "sessions" },
+            { name: "bounceRate" },
+            { name: "averageSessionDuration" },
+            { name: "totalRevenue" },
+            { name: "transactions" },
+          ],
+        });
+
+        const sessions = getSingleMetricValue(report, 0);
+        const bounceRate = getSingleMetricValue(report, 1);
+        const avgSessionDuration = getSingleMetricValue(report, 2);
+        const revenue = getSingleMetricValue(report, 3);
+        const transactions = getSingleMetricValue(report, 4);
+
+        const ecvr = sessions > 0 ? transactions / sessions : 0;
+        const rpv = sessions > 0 ? revenue / sessions : 0;
+        const aov = transactions > 0 ? revenue / transactions : 0;
+
+        return { sessions, bounceRate, avgSessionDuration, revenue, transactions, ecvr, rpv, aov };
+      }
+
+      async function fetchChannels(propertyId, limit){
+        const totals = await fetchChannelsTotals(propertyId);
+
+        const report = await api.runReport(propertyId, {
+          dimensions: [{ name: "sessionDefaultChannelGroup" }],
+          metrics: [
+            { name: "sessions" },
+            { name: "bounceRate" },
+            { name: "averageSessionDuration" },
+            { name: "totalRevenue" },
+            { name: "transactions" },
+          ],
+          orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
+          limit: String(limit || 15),
+        });
+
+        const rows = (report.rows || []).map(r => {
+          const channel = (r.dimensionValues && r.dimensionValues[0] && r.dimensionValues[0].value || "(not set)").trim();
+
+          const sessions = Number(r.metricValues && r.metricValues[0] && r.metricValues[0].value || 0);
+          const bounceRate = Number(r.metricValues && r.metricValues[1] && r.metricValues[1].value || 0);
+          const avgSessionDuration = Number(r.metricValues && r.metricValues[2] && r.metricValues[2].value || 0);
+          const revenue = Number(r.metricValues && r.metricValues[3] && r.metricValues[3].value || 0);
+          const transactions = Number(r.metricValues && r.metricValues[4] && r.metricValues[4].value || 0);
+
+          const pctSessions = totals.sessions > 0 ? sessions / totals.sessions : 0;
+          const pctRevenue = totals.revenue > 0 ? revenue / totals.revenue : 0;
+          const ecvr = sessions > 0 ? transactions / sessions : 0;
+          const rpv = sessions > 0 ? revenue / sessions : 0;
+          const aov = transactions > 0 ? revenue / transactions : 0;
+
+          return { channel, sessions, pctSessions, bounceRate, avgSessionDuration, revenue, pctRevenue, ecvr, rpv, aov };
+        });
+
+        return { totals, rows };
+      }
+
+      // User Type (New vs Returning)
+      async function fetchUserTypeTotals(propertyId){
+        const report = await api.runReport(propertyId, {
+          metrics: [
+            { name: "totalUsers" },
+            { name: "sessions" },
+            { name: "totalRevenue" }
+          ]
+        });
+        return {
+          users: getSingleMetricValue(report, 0),
+          sessions: getSingleMetricValue(report, 1),
+          revenue: getSingleMetricValue(report, 2)
+        };
+      }
+
+      async function fetchUserType(propertyId){
+        const totals = await fetchUserTypeTotals(propertyId);
+        const report = await api.runReport(propertyId, {
+          dimensions: [{ name: "newVsReturning" }],
+          metrics: [
+            { name: "totalUsers" },
+            { name: "sessions" },
+            { name: "totalRevenue" },
+            { name: "transactions" }
+          ],
+          orderBys: [{ metric: { metricName: "sessions" }, desc: true }]
+        });
+
+        const rows = (report.rows || []).map(row => {
+          const label = pickDimVal(row, 0);
+          const users = safeNumber(row.metricValues[0]?.value);
+          const sessions = safeNumber(row.metricValues[1]?.value);
+          const revenue = safeNumber(row.metricValues[2]?.value);
+          const transactions = safeNumber(row.metricValues[3]?.value);
+
+          return {
+            label,
+            users,
+            sessions,
+            pctSessions: totals.sessions > 0 ? sessions / totals.sessions : 0,
+            revenue,
+            pctRevenue: totals.revenue > 0 ? revenue / totals.revenue : 0,
+            aov: transactions > 0 ? revenue / transactions : 0,
+            ecvr: sessions > 0 ? transactions / sessions : 0,
+            rpv: sessions > 0 ? revenue / sessions : 0
+          };
+        });
+
+        return { totals, rows };
+      }
+
+      // Countries
+      async function fetchCountriesTotals(propertyId){
+        const report = await api.runReport(propertyId, {
+          metrics: [
+            { name: "sessions" },
+            { name: "bounceRate" },
+            { name: "averageSessionDuration" },
+            { name: "totalRevenue" },
+            { name: "transactions" }
+          ]
+        });
+        return {
+          sessions: getSingleMetricValue(report, 0),
+          bounceRate: getSingleMetricValue(report, 1),
+          avgSessionDuration: getSingleMetricValue(report, 2),
+          revenue: getSingleMetricValue(report, 3),
+          transactions: getSingleMetricValue(report, 4)
+        };
+      }
+
+      async function fetchCountries(propertyId, limit){
+        const totals = await fetchCountriesTotals(propertyId);
+        const report = await api.runReport(propertyId, {
+          dimensions: [{ name: "country" }],
+          metrics: [
+            { name: "sessions" },
+            { name: "bounceRate" },
+            { name: "averageSessionDuration" },
+            { name: "totalRevenue" },
+            { name: "transactions" }
+          ],
+          orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
+          limit: String(limit || 15)
+        });
+
+        const rows = (report.rows || []).map(row => {
+          const label = pickDimVal(row, 0);
+          const sessions = safeNumber(row.metricValues[0]?.value);
+          const bounceRate = safeNumber(row.metricValues[1]?.value);
+          const avgSessionDuration = safeNumber(row.metricValues[2]?.value);
+          const revenue = safeNumber(row.metricValues[3]?.value);
+          const transactions = safeNumber(row.metricValues[4]?.value);
+
+          return {
+            label,
+            sessions,
+            pctSessions: totals.sessions > 0 ? sessions / totals.sessions : 0,
+            bounceRate,
+            avgSessionDuration,
+            revenue,
+            pctRevenue: totals.revenue > 0 ? revenue / totals.revenue : 0,
+            ecvr: sessions > 0 ? transactions / sessions : 0,
+            rpv: sessions > 0 ? revenue / sessions : 0,
+            aov: transactions > 0 ? revenue / transactions : 0
+          };
+        });
+
+        const totalEcvr = totals.sessions > 0 ? totals.transactions / totals.sessions : 0;
+        const totalRpv = totals.sessions > 0 ? totals.revenue / totals.sessions : 0;
+        const totalAov = totals.transactions > 0 ? totals.revenue / totals.transactions : 0;
+
+        return {
+          totals: {
+            ...totals,
+            ecvr: totalEcvr,
+            rpv: totalRpv,
+            aov: totalAov
+          },
+          rows
+        };
+      }
+
+      return {
+        fetchMdeRows,
+        fetchHourAnalysis,
+        fetchPageTypes,
+        fetchStates,
+        fetchItemTable,
+        fetchChannels,
+        fetchUserType,
+        fetchCountries
+      };
+    }
+
+    // ===== Parent app (shell + auth + shared api) =====
+    function buildShellHtml(activeId){
+      const nav = [
+        { id: "mde", label: "MDE", href: "mde.html" },
+        { id: "user-type", label: "User Type", href: "user-type.html" },
+        { id: "hour", label: "Hour", href: "hour.html" },
+        { id: "page-types", label: "Page types", href: "page-types.html" },
+        { id: "channels", label: "Channels", href: "channels.html" },
+        { id: "states", label: "States", href: "states.html" },
+        { id: "countries", label: "Countries", href: "countries.html" },
+        { id: "product-categories", label: "Product categories", href: "product-categories.html" },
+        { id: "products", label: "Products", href: "products.html" },
+      ];
+
+      const navHtml = nav.map(n => {
+        const cls = n.id === activeId ? "active" : "";
+        return '<a class="' + cls + '" href="' + n.href + '">' + n.label + "</a>";
+      }).join("");
+
+      return '\
+      <div class="card" id="printRoot">\
+        <div class="btnRow">\
+          <button id="connectBtn" disabled>Conectar ao Google Analytics</button>\
+          <button id="reconnectBtn" class="secondary" disabled>Reconectar</button>\
+          <button id="dlAllPdfBtn" class="secondary" disabled>Salvar (PDF)</button>\
+          <div class="dateCtrl" id="dateCtrl">\
+            <span class="muted" style="margin:0;">Date range</span>\
+            <input id="startDateInput" type="date" class="dateInput">\
+            <span class="muted" style="margin:0;">→</span>\
+            <input id="endDateInput" type="date" class="dateInput">\
+            <button id="applyDateBtn" class="ghost" disabled>Aplicar</button>\
+          </div>\
+        </div>\
+        <div class="navRow">' + navHtml + '</div>\
+        <h1 style="margin-top:14px;">A/B tests pre-test analysis — GA4</h1>\
+        <p>Intervalo: <span class="pill" id="startPill">—</span> → <span class="pill" id="endPill">—</span></p>\
+        <div class="row" id="propertyRow" style="display:none;">\
+          <select id="propertySelect"></select>\
+          <span class="pill" id="propertyIdPill"></span>\
+          <span class="tag" id="rangeTag">—</span>\
+        </div>\
+        <div class="status" id="statusBox">Carregando…</div>\
+        <div id="analysisMount"></div>\
+      </div>';
+    }
+
+    async function listAllProperties(accessToken){
+      const all = [];
+      let pageToken = null;
+
+      while (true) {
+        const url = new URL("https://analyticsadmin.googleapis.com/v1beta/accountSummaries");
+        url.searchParams.set("pageSize", "200");
+        if (pageToken) url.searchParams.set("pageToken", pageToken);
+
+        const res = await fetch(url.toString(), {
+          method: "GET",
+          headers: { Authorization: "Bearer " + accessToken },
+        });
+
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error("Admin API " + res.status + ": " + text);
+        }
+
+        const data = await res.json();
+        const summaries = data.accountSummaries || [];
+
+        for (const acc of summaries) {
+          const accName = acc.displayName || acc.name || "Conta";
+          const props = acc.propertySummaries || [];
+          for (const p of props) {
+            const propertyId = (p.property || "").split("/")[1] || "";
+            if (!propertyId) continue;
+            all.push({
+              propertyId,
+              label: (p.displayName || "Property") + " — " + accName + " (ID: " + propertyId + ")",
+            });
+          }
+        }
+
+        pageToken = data.nextPageToken;
+        if (!pageToken) break;
+      }
+
+      all.sort((a,b) => a.label.localeCompare(b.label, "pt-BR"));
+      return all;
+    }
+
+    async function runReport(accessToken, dateRange, propertyId, body){
+      const url = "https://analyticsdata.googleapis.com/v1beta/properties/" + propertyId + ":runReport";
+      const payload = Object.assign({ dateRanges: [dateRange] }, body);
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + accessToken,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error("Data API " + res.status + ": " + text);
+      }
+      return res.json();
+    }
+
+    function setDefaultDateInputs(root){
+      const end = new Date();
+      end.setDate(end.getDate() - 1);
+      const start = new Date(end);
+      start.setDate(start.getDate() - 29);
+
+      $(root, "startDateInput").value = toISODate(start);
+      $(root, "endDateInput").value = toISODate(end);
+    }
+
+    function GA4ParentStart(opts){
+      ensureGisClientScript();
+
+      const mount = (typeof opts.mountId === "string")
+        ? document.getElementById(opts.mountId)
+        : opts.mountEl;
+
+      if (!mount) throw new Error("mount não encontrado");
+
+      const child = opts.child || null;
+      const activeId = (child && child.id) ? child.id : "home";
+
+      mount.innerHTML = buildShellHtml(activeId);
+
+      const root = mount;
+      const analysisMount = $(root, "analysisMount");
+
+      const setStatus = (msg, isError) => {
+        $(root, "statusBox").textContent = msg;
+        $(root, "statusBox").classList.toggle("danger", !!isError);
+      };
+
+      // Date range
+      setDefaultDateInputs(root);
+      let DATE_RANGE = {
+        startDate: $(root, "startDateInput").value,
+        endDate: $(root, "endDateInput").value
+      };
+
+      function updateRangeUi(){
+        $(root, "rangeTag").textContent = DATE_RANGE.startDate + " → " + DATE_RANGE.endDate;
+        $(root, "startPill").textContent = DATE_RANGE.startDate;
+        $(root, "endPill").textContent = DATE_RANGE.endDate;
+      }
+      updateRangeUi();
+
+      function applyDateRangeFromInputs(){
+        const start = $(root, "startDateInput").value;
+        const end = $(root, "endDateInput").value;
+
+        if (!start || !end) return;
+        if (start > end) { setStatus("Intervalo inválido: startDate não pode ser maior que endDate.", true); return; }
+
+        DATE_RANGE = { startDate: start, endDate: end };
+        updateRangeUi();
+        if (state.currentPropertyId) onPropertyChange();
+      }
+
+      $(root, "applyDateBtn").addEventListener("click", applyDateRangeFromInputs);
+
+      // Shared state
+      const state = {
+        tokenClient: null,
+        accessToken: null,
+        currentPropertyId: null,
+        properties: [],
+        WEEKS: DEFAULTS.WEEKS
+      };
+
+      // Build shared api for child modules
+      const api = {
+        CLIENT_ID: opts.clientId || DEFAULTS.CLIENT_ID,
+        SCOPES: opts.scopes || DEFAULTS.SCOPES,
+        WEEKS: DEFAULTS.WEEKS,
+
+        fmtInt, fmtMoney, fmtPct, fmtDurationSec,
+        todayStamp, safeFilePart,
+        downloadText, downloadBlob, toCsv, toTsv, openSheetsAndCopy,
+        downloadSvgFromMount: (mountId, filename) => downloadSvgFromMount(root, mountId, filename),
+        downloadPngFromMount: (mountId, filename, o) => downloadPngFromMount(root, mountId, filename, o),
+
+        createPagination,
+        renderPaginationControls,
+
+        charts: {
+          SLOT_COLORS,
+          hourClass,
+          chartColorByHour,
+          renderHourCharts: (hourData, mounts) => renderHourCharts(root, hourData, mounts),
+        },
+
+        runReport: (propertyId, body) => {
+          if (!state.accessToken) throw new Error("Sem accessToken (conecte primeiro).");
+          return runReport(state.accessToken, DATE_RANGE, propertyId, body);
+        },
+
+        queries: null
+      };
+
+      api.queries = buildQueries(api);
+
+      // Child render
+      if (child && typeof child.render === "function") {
+        child.render({ mount: analysisMount, root, api, ui: { $: (id) => $(root, id), setStatus } });
+      } else {
+        analysisMount.innerHTML = '\
+          <div class="sectionHeader">\
+            <h2>Escolha uma análise</h2>\
+          </div>\
+          <p class="muted">Abra um arquivo filho (hour.html, states.html, etc) para ver a análise.</p>';
+      }
+
+      function setGlobalEnabled(on){
+        $(root, "dlAllPdfBtn").disabled = !on;
+      }
+      function setChildDownloads(on){
+        if (child && typeof child.setDownloadsEnabled === "function") child.setDownloadsEnabled(on, { root, api });
+      }
+
+      $(root, "dlAllPdfBtn").addEventListener("click", () => {
+        if (!state.currentPropertyId) return;
+        window.print();
+      });
+
+      // Property select
+      function renderPropertySelect(properties){
+        const sel = $(root, "propertySelect");
+        sel.innerHTML = "";
+        for (const p of properties) {
+          const opt = document.createElement("option");
+          opt.value = p.propertyId;
+          opt.textContent = p.label;
+          sel.appendChild(opt);
+        }
+        $(root, "propertyRow").style.display = "flex";
+        sel.onchange = onPropertyChange;
+        updateRangeUi();
+      }
+
+      async function onPropertyChange(){
+        const propertyId = $(root, "propertySelect").value;
+        $(root, "propertyIdPill").textContent = "properties/" + propertyId;
+        state.currentPropertyId = propertyId;
+
+        setGlobalEnabled(false);
+        setChildDownloads(false);
+
+        setStatus("Carregando…");
+
+        try {
+          if (child && typeof child.load === "function") {
+            await child.load({ propertyId, root, api, ui: { $: (id) => $(root, id), setStatus }, state });
+          }
+          setChildDownloads(true);
+          setGlobalEnabled(true);
+          setStatus("OK.");
+        } catch (e) {
+          console.error(e);
+          setGlobalEnabled(false);
+          setChildDownloads(false);
+          setStatus("Falha: " + (e && e.message ? e.message : String(e)), true);
+        }
+      }
+
+      // GIS init
+      function initGisWhenReady(){
+        if (!window.google || !google.accounts || !google.accounts.oauth2) return setTimeout(initGisWhenReady, 50);
+
+        state.tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: api.CLIENT_ID,
+          scope: api.SCOPES,
+          callback: async (resp) => {
+            if (resp.error) {
+              state.accessToken = null;
+              setStatus("Erro no login: " + resp.error, true);
+              console.error(resp);
+              return;
+            }
+
+            state.accessToken = resp.access_token;
+            setStatus("Conectado. Listando propriedades GA4…");
+
+            try {
+              const props = await listAllProperties(state.accessToken);
+              if (!props.length) { setStatus("Conectou, mas não encontrei propriedades GA4 nesse usuário.", true); return; }
+
+              state.properties = props;
+              renderPropertySelect(props);
+
+              $(root, "applyDateBtn").disabled = false;
+
+              $(root, "propertySelect").selectedIndex = 0;
+              await onPropertyChange();
+
+              $(root, "reconnectBtn").disabled = false;
+            } catch (e) {
+              console.error(e);
+              setStatus("Falha ao listar propriedades: " + (e && e.message ? e.message : String(e)), true);
+            }
+          },
+        });
+
+        $(root, "connectBtn").disabled = false;
+        $(root, "reconnectBtn").disabled = false;
+        setStatus("Pronto. Clique em “Conectar ao Google Analytics”.");
+      }
+
+      $(root, "connectBtn").addEventListener("click", () => {
+        if (!state.tokenClient) return;
+        state.tokenClient.requestAccessToken();
+      });
+
+      $(root, "reconnectBtn").addEventListener("click", () => {
+        if (!state.tokenClient) return;
+        state.tokenClient.requestAccessToken({ prompt: "select_account" });
+      });
+
+      initGisWhenReady();
+    }
+
+    window.GA4Parent = {
+      start: GA4ParentStart
+    };
+  })();
+  </script>
+
+  <!-- Make parent runnable (evaluate shared-js) -->
+  <script>
+    (function(){
+      const js = document.getElementById("ga4-shared-js");
+      (0, eval)(js.textContent);
+    })();
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    // Parent as an optional "home" page
+    window.GA4Parent.start({
+      mountId: "app",
+      child: {
+        id: "home",
+        render: ({ mount }) => {
+          mount.innerHTML = `
+            <div class="sectionHeader">
+              <h2>Home</h2>
+            </div>
+            <p class="muted">
+              Abra um dos arquivos: <span class="pill">mde.html</span>, <span class="pill">hour.html</span>,
+              <span class="pill">page-types.html</span>, <span class="pill">states.html</span>,
+              <span class="pill">product-categories.html</span>, <span class="pill">products.html</span>.
+            </p>`;
+        },
+        load: async () => {},
+        setDownloadsEnabled: () => {}
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GA4 — Page types</title>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    window.GA4_CHILD = {
+      id: "page-types",
+      state: { lastData: null, propertyId: null, pagination: null },
+
+      render: ({ mount }) => {
+        mount.innerHTML = `
+          <div class="sectionHeader printBreak" style="margin-top: 22px;">
+            <div>
+              <h2>Análise por tipo de página</h2>
+              <p class="muted" style="margin:6px 0 0;">
+                Dimension filters em <span class="pill">pageLocation</span> + clusters por evento
+                (<span class="pill">add_to_cart</span>, <span class="pill">begin_checkout</span>)
+              </p>
+            </div>
+            <div class="sectionActions">
+              <button id="dlPageTypesCsvBtn" class="ghost" disabled>CSV</button>
+            </div>
+          </div>
+
+          <table>
+            <thead class="thead-green">
+              <tr>
+                <th>Tipo de página</th>
+                <th class="right">Sessions</th>
+                <th class="right">% Sessions</th>
+                <th class="right">Bounce</th>
+                <th class="right">Avg. Sess. Dur.</th>
+              </tr>
+            </thead>
+            <tbody id="pageTypesBody">
+              <tr><td colspan="5" class="muted">Conecte e selecione uma property.</td></tr>
+            </tbody>
+          </table>
+          <div id="pageTypesPagination"></div>
+        `;
+      },
+
+      setDownloadsEnabled: function (on, { root }) {
+        const btn = root.querySelector("#dlPageTypesCsvBtn");
+        if (btn) btn.disabled = !on;
+      },
+
+      load: async function ({ propertyId, root, api, ui }) {
+        this.state.propertyId = propertyId;
+        ui.setStatus("Carregando Page types…");
+
+        const data = await api.queries.fetchPageTypes(propertyId);
+        this.state.lastData = data;
+
+        // Create pagination
+        this.state.pagination = api.createPagination(data.rows, 10);
+
+        const renderPage = () => {
+          const body = root.querySelector("#pageTypesBody");
+          body.innerHTML = "";
+
+          const pageRows = this.state.pagination.getPageItems();
+          for (const r of pageRows) {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${r.label}</td>
+              <td class="right">${api.fmtInt(r.sessions)}</td>
+              <td class="right">${api.fmtPct(r.pctSessions)}</td>
+              <td class="right">${api.fmtPct(r.bounceRate)}</td>
+              <td class="right">${api.fmtDurationSec(r.avgSessionDuration)}</td>
+            `;
+            body.appendChild(tr);
+          }
+
+          const t = data.totals;
+          const trTotal = document.createElement("tr");
+          trTotal.className = "totalRow";
+          trTotal.innerHTML = `
+            <td>Totals</td>
+            <td class="right">${api.fmtInt(t.sessions)}</td>
+            <td class="right">${t.sessions > 0 ? "100.00%" : "0.00%"}</td>
+            <td class="right">${api.fmtPct(t.bounceRate)}</td>
+            <td class="right">${api.fmtDurationSec(t.avgSessionDuration)}</td>
+          `;
+          body.appendChild(trTotal);
+
+          api.renderPaginationControls("pageTypesPagination", this.state.pagination, renderPage);
+        };
+
+        renderPage();
+
+        root.querySelector("#dlPageTypesCsvBtn").onclick = () => {
+          if (!this.state.lastData || !this.state.propertyId) return;
+          const headers = ["page_type","total_sessions","sessions_share_percent","bounce_rate_percent","avg_session_duration_seconds"];
+          const rows = this.state.lastData.rows.map(r => ([
+            r.label,
+            Math.round(r.sessions),
+            +((r.pctSessions * 100).toFixed(2)),
+            +((r.bounceRate * 100).toFixed(2)),
+            +(Number(r.avgSessionDuration).toFixed(2)),
+          ]));
+          const csv = api.toCsv(headers, rows);
+          api.downloadText(`page_types_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.csv`, csv, "text/csv;charset=utf-8");
+        };
+
+        ui.setStatus("OK.");
+      }
+    };
+  </script>
+
+  <script>
+    (function(){
+      const PARENT_URL = "./parent.html";
+
+      async function boot(){
+        if (!window.GA4Parent) {
+          const res = await fetch(PARENT_URL, { cache: "no-store" });
+          const html = await res.text();
+          const doc = new DOMParser().parseFromString(html, "text/html");
+
+          const style = doc.getElementById("ga4-shared-style");
+          if (style) {
+            const s = document.createElement("style");
+            s.textContent = style.textContent;
+            document.head.appendChild(s);
+          }
+
+          const js = doc.getElementById("ga4-shared-js");
+          if (js) (0, eval)(js.textContent);
+        }
+
+        window.GA4Parent.start({ mountId: "app", child: window.GA4_CHILD });
+      }
+
+      boot().catch((e) => {
+        console.error(e);
+        document.getElementById("app").innerHTML = '<div style="padding:24px;color:#fff;">Falha ao carregar parent.html</div>';
+      });
+    })();
+  </script>
+</body>
+</html>

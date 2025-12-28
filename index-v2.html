@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GA4 — Dashboard Completo v2</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="card" id="printRoot">
+    <div class="btnRow">
+      <button id="connectBtn" disabled>Conectar ao Google Analytics</button>
+      <button id="reconnectBtn" class="secondary" disabled>Reconectar</button>
+      <button id="dlAllPdfBtn" class="secondary" disabled>Salvar (PDF)</button>
+      <div class="dateCtrl" id="dateCtrl">
+        <span class="muted" style="margin:0;">Date range</span>
+        <input id="startDateInput" type="date" class="dateInput">
+        <span class="muted" style="margin:0;">→</span>
+        <input id="endDateInput" type="date" class="dateInput">
+        <button id="applyDateBtn" class="ghost" disabled>Aplicar</button>
+      </div>
+    </div>
+
+    <h1 style="margin-top:14px;">A/B tests pre-test analysis — GA4</h1>
+    <p>Intervalo: <span class="pill" id="startPill">—</span> → <span class="pill" id="endPill">—</span></p>
+
+    <div class="row" id="propertyRow" style="display:none;">
+      <select id="propertySelect"></select>
+      <span class="pill" id="propertyIdPill"></span>
+      <span class="tag" id="rangeTag">—</span>
+    </div>
+
+    <div class="status" id="statusBox">Carregando…</div>
+
+    <!-- Features will be rendered here -->
+    <div id="analysisMount"></div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

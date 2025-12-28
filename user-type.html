@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GA4 — User Type</title>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    window.GA4_CHILD = {
+      id: "user-type",
+      state: { lastData: null, propertyId: null, pagination: null },
+
+      render: ({ mount }) => {
+        mount.innerHTML = `
+          <div class="sectionHeader printBreak" style="margin-top: 22px;">
+            <div>
+              <h2>Análise por tipo de usuário (New vs Returning)</h2>
+              <p class="muted" style="margin:6px 0 0;">
+                Dimension: <span class="pill">newVsReturning</span> •
+                Metrics: users, sessions, revenue, transactions
+              </p>
+            </div>
+            <div class="sectionActions">
+              <button id="dlUserTypeCsvBtn" class="ghost" disabled>CSV</button>
+            </div>
+          </div>
+
+          <table>
+            <thead class="thead-green">
+              <tr>
+                <th>User Type</th>
+                <th class="right">Users</th>
+                <th class="right">Sessions</th>
+                <th class="right">% Sessions</th>
+                <th class="right">Rev.</th>
+                <th class="right">% Rev.</th>
+                <th class="right">AOV</th>
+                <th class="right">eCVR</th>
+                <th class="right">RPV</th>
+              </tr>
+            </thead>
+            <tbody id="userTypeBody">
+              <tr><td colspan="9" class="muted">Conecte e selecione uma property.</td></tr>
+            </tbody>
+          </table>
+          <div id="userTypePagination"></div>
+        `;
+      },
+
+      setDownloadsEnabled: function (on, { root }) {
+        const btn = root.querySelector("#dlUserTypeCsvBtn");
+        if (btn) btn.disabled = !on;
+      },
+
+      load: async function ({ propertyId, root, api, ui }) {
+        this.state.propertyId = propertyId;
+        ui.setStatus("Carregando User Type…");
+
+        const data = await api.queries.fetchUserType(propertyId);
+        this.state.lastData = data;
+
+        // Create pagination
+        this.state.pagination = api.createPagination(data.rows, 10);
+
+        const renderPage = () => {
+          const body = root.querySelector("#userTypeBody");
+          body.innerHTML = "";
+
+          const pageRows = this.state.pagination.getPageItems();
+          for (const r of pageRows) {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${r.label}</td>
+              <td class="right">${api.fmtInt(r.users)}</td>
+              <td class="right">${api.fmtInt(r.sessions)}</td>
+              <td class="right">${api.fmtPct(r.pctSessions)}</td>
+              <td class="right">${api.fmtMoney(r.revenue)}</td>
+              <td class="right">${api.fmtPct(r.pctRevenue)}</td>
+              <td class="right">${api.fmtMoney(r.aov)}</td>
+              <td class="right">${api.fmtPct(r.ecvr)}</td>
+              <td class="right">${api.fmtMoney(r.rpv)}</td>
+            `;
+            body.appendChild(tr);
+          }
+
+          const t = data.totals;
+          const trTotal = document.createElement("tr");
+          trTotal.className = "totalRow";
+          trTotal.innerHTML = `
+            <td>Totals</td>
+            <td class="right">${api.fmtInt(t.users)}</td>
+            <td class="right">${api.fmtInt(t.sessions)}</td>
+            <td class="right">${t.sessions > 0 ? "100.00%" : "0.00%"}</td>
+            <td class="right">${api.fmtMoney(t.revenue)}</td>
+            <td class="right">${t.revenue > 0 ? "100.00%" : "0.00%"}</td>
+            <td class="right">—</td>
+            <td class="right">—</td>
+            <td class="right">—</td>
+          `;
+          body.appendChild(trTotal);
+
+          api.renderPaginationControls("userTypePagination", this.state.pagination, renderPage);
+        };
+
+        renderPage();
+
+        root.querySelector("#dlUserTypeCsvBtn").onclick = () => {
+          if (!this.state.lastData || !this.state.propertyId) return;
+          const headers = ["user_type","users","sessions","pct_sessions","revenue","pct_revenue","aov","ecvr_percent","rpv"];
+          const rows = this.state.lastData.rows.map(r => ([
+            r.label,
+            Math.round(r.users),
+            Math.round(r.sessions),
+            +((r.pctSessions * 100).toFixed(2)),
+            +(Number(r.revenue).toFixed(2)),
+            +((r.pctRevenue * 100).toFixed(2)),
+            +(Number(r.aov).toFixed(2)),
+            +((r.ecvr * 100).toFixed(2)),
+            +(Number(r.rpv).toFixed(2)),
+          ]));
+          const csv = api.toCsv(headers, rows);
+          api.downloadText(`user_type_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.csv`, csv, "text/csv;charset=utf-8");
+        };
+
+        ui.setStatus("OK.");
+      }
+    };
+  </script>
+
+  <script>
+    (function(){
+      const PARENT_URL = "./parent.html";
+
+      async function boot(){
+        if (!window.GA4Parent) {
+          const res = await fetch(PARENT_URL, { cache: "no-store" });
+          const html = await res.text();
+          const doc = new DOMParser().parseFromString(html, "text/html");
+
+          const style = doc.getElementById("ga4-shared-style");
+          if (style) {
+            const s = document.createElement("style");
+            s.textContent = style.textContent;
+            document.head.appendChild(s);
+          }
+
+          const js = doc.getElementById("ga4-shared-js");
+          if (js) (0, eval)(js.textContent);
+        }
+
+        window.GA4Parent.start({ mountId: "app", child: window.GA4_CHILD });
+      }
+
+      boot().catch((e) => {
+        console.error(e);
+        document.getElementById("app").innerHTML = '<div style="padding:24px;color:#fff;">Falha ao carregar parent.html</div>';
+      });
+    })();
+  </script>
+</body>
+</html>

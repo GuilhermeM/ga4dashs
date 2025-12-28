@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GA4 — States</title>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    window.GA4_CHILD = {
+      id: "states",
+      state: { lastData: null, propertyId: null, pagination: null },
+
+      render: ({ mount }) => {
+        mount.innerHTML = `
+          <div class="sectionHeader printBreak" style="margin-top: 22px;">
+            <div>
+              <h2>Análise por estado</h2>
+              <p class="muted" style="margin:6px 0 0;">
+                Dimension: <span class="pill">region</span> (State/Region)
+              </p>
+            </div>
+            <div class="sectionActions">
+              <button id="dlStatesCsvBtn" class="ghost" disabled>CSV</button>
+              <button id="dlStatesSheetsBtn" class="ghost" disabled>Google Sheets</button>
+              <button id="dlStatesDownloadBtn" class="ghost" disabled>Download</button>
+            </div>
+          </div>
+
+          <table>
+            <thead class="thead-green">
+              <tr>
+                <th>State (Region)</th>
+                <th class="right">Users</th>
+                <th class="right">Users %</th>
+                <th class="right">Rev.</th>
+                <th class="right">% Rev.</th>
+                <th class="right">Transact.</th>
+                <th class="right">AOV</th>
+                <th class="right">Bounce</th>
+                <th class="right">Avg. Sess. Dur.</th>
+              </tr>
+            </thead>
+            <tbody id="statesBody">
+              <tr><td colspan="9" class="muted">Conecte e selecione uma property.</td></tr>
+            </tbody>
+          </table>
+          <div id="statesPagination"></div>
+        `;
+      },
+
+      setDownloadsEnabled: function (on, { root }) {
+        const ids = ["dlStatesCsvBtn","dlStatesSheetsBtn","dlStatesDownloadBtn"];
+        for (const id of ids) {
+          const el = root.querySelector("#" + id);
+          if (el) el.disabled = !on;
+        }
+      },
+
+      load: async function ({ propertyId, root, api, ui }) {
+        this.state.propertyId = propertyId;
+        ui.setStatus("Carregando States…");
+
+        const data = await api.queries.fetchStates(propertyId, 15);
+        this.state.lastData = data;
+
+        // Create pagination
+        this.state.pagination = api.createPagination(data.rows, 10);
+
+        const renderPage = () => {
+          const body = root.querySelector("#statesBody");
+          body.innerHTML = "";
+
+          const pageRows = this.state.pagination.getPageItems();
+          for (const r of pageRows) {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${r.region}</td>
+              <td class="right">${api.fmtInt(r.users)}</td>
+              <td class="right">${api.fmtPct(r.pctUsers)}</td>
+              <td class="right">${api.fmtMoney(r.revenue)}</td>
+              <td class="right">${api.fmtPct(r.pctRevenue)}</td>
+              <td class="right">${api.fmtInt(r.transactions)}</td>
+              <td class="right">${api.fmtMoney(r.avgPurchaseRevenue)}</td>
+              <td class="right">${api.fmtPct(r.bounceRate)}</td>
+              <td class="right">${api.fmtDurationSec(r.avgSessionDuration)}</td>
+            `;
+            body.appendChild(tr);
+          }
+
+          const t = data.totals;
+          const trTotal = document.createElement("tr");
+          trTotal.className = "totalRow";
+          trTotal.innerHTML = `
+            <td>Totals</td>
+            <td class="right">${api.fmtInt(t.users)}</td>
+            <td class="right">${t.users > 0 ? "100.00%" : "0.00%"}</td>
+            <td class="right">${api.fmtMoney(t.revenue)}</td>
+            <td class="right">${t.revenue > 0 ? "100.00%" : "0.00%"}</td>
+            <td class="right">${api.fmtInt(t.transactions)}</td>
+            <td class="right">${api.fmtMoney(t.avgPurchaseRevenue)}</td>
+            <td class="right">${api.fmtPct(t.bounceRate)}</td>
+            <td class="right">${api.fmtDurationSec(t.avgSessionDuration)}</td>
+          `;
+          body.appendChild(trTotal);
+
+          api.renderPaginationControls("statesPagination", this.state.pagination, renderPage);
+        };
+
+        renderPage();
+
+        const headers = [
+          "region","total_users","pct_total_users","total_revenue","pct_total_revenue",
+          "transactions","avg_purchase_revenue","bounce_rate","avg_session_duration_seconds"
+        ];
+        const rows = data.rows.map(r => ([
+          r.region,
+          Math.round(r.users),
+          +((r.pctUsers * 100).toFixed(2)),
+          +(Number(r.revenue).toFixed(2)),
+          +((r.pctRevenue * 100).toFixed(2)),
+          Math.round(r.transactions),
+          +(Number(r.avgPurchaseRevenue).toFixed(2)),
+          +((r.bounceRate * 100).toFixed(2)),
+          +(Number(r.avgSessionDuration).toFixed(2)),
+        ]));
+
+        root.querySelector("#dlStatesCsvBtn").onclick = () => {
+          const csv = api.toCsv(headers, rows);
+          api.downloadText(`states_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.csv`, csv, "text/csv;charset=utf-8");
+        };
+
+        root.querySelector("#dlStatesSheetsBtn").onclick = async () => {
+          const csv = api.toCsv(headers, rows);
+          await api.openSheetsAndCopy(csv);
+        };
+
+        root.querySelector("#dlStatesDownloadBtn").onclick = () => {
+          const tsv = api.toTsv(headers, rows);
+          api.downloadText(`states_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.tsv`, tsv, "text/tab-separated-values;charset=utf-8");
+        };
+
+        ui.setStatus("OK.");
+      }
+    };
+  </script>
+
+  <script>
+    (function(){
+      const PARENT_URL = "./parent.html";
+
+      async function boot(){
+        if (!window.GA4Parent) {
+          const res = await fetch(PARENT_URL, { cache: "no-store" });
+          const html = await res.text();
+          const doc = new DOMParser().parseFromString(html, "text/html");
+
+          const style = doc.getElementById("ga4-shared-style");
+          if (style) {
+            const s = document.createElement("style");
+            s.textContent = style.textContent;
+            document.head.appendChild(s);
+          }
+
+          const js = doc.getElementById("ga4-shared-js");
+          if (js) (0, eval)(js.textContent);
+        }
+
+        window.GA4Parent.start({ mountId: "app", child: window.GA4_CHILD });
+      }
+
+      boot().catch((e) => {
+        console.error(e);
+        document.getElementById("app").innerHTML = '<div style="padding:24px;color:#fff;">Falha ao carregar parent.html</div>';
+      });
+    })();
+  </script>
+</body>
+</html>

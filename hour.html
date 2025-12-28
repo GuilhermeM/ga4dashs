@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GA4 — Hour analysis</title>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    window.GA4_CHILD = {
+      id: "hour",
+      state: { lastData: null, propertyId: null },
+
+      render: ({ mount }) => {
+        mount.innerHTML = `
+          <div class="sectionHeader printBreak">
+            <div>
+              <h2>Hour Analysis</h2>
+              <p class="muted" style="margin:6px 0 0;">
+                Dimension: <span class="pill">hour</span> • Metrics:
+                <span class="pill">totalRevenue</span>, <span class="pill">totalUsers</span>, <span class="pill">transactions</span>
+              </p>
+            </div>
+            <div class="sectionActions">
+              <button id="dlHourCsvBtn" class="ghost" disabled>CSV</button>
+            </div>
+          </div>
+
+          <table>
+            <thead class="thead-blue">
+              <tr>
+                <th>Hour</th>
+                <th class="right">Rev.</th>
+                <th class="right">% Rev.</th>
+                <th class="right">Users</th>
+                <th class="right">% Users</th>
+                <th class="right">Transact.</th>
+                <th class="right">% Transact.</th>
+                <th class="right">uCVR</th>
+              </tr>
+            </thead>
+            <tbody id="hourBody">
+              <tr><td colspan="8" class="muted">Conecte e selecione uma property.</td></tr>
+            </tbody>
+          </table>
+
+          <div class="chartsWrap printBreak">
+            <div class="chartHolder">
+              <div class="chartActions">
+                <button id="dlRevenueSvgBtn" class="ghost" disabled>SVG</button>
+                <button id="dlRevenuePngBtn" class="ghost" disabled>PNG</button>
+              </div>
+              <div class="chartMount" id="chartRevenueMount"></div>
+            </div>
+
+            <div class="chartHolder">
+              <div class="chartActions">
+                <button id="dlEcvrSvgBtn" class="ghost" disabled>SVG</button>
+                <button id="dlEcvrPngBtn" class="ghost" disabled>PNG</button>
+              </div>
+              <div class="chartMount" id="chartEcvrMount"></div>
+            </div>
+
+            <div class="chartHolder">
+              <div class="chartActions">
+                <button id="dlUsersSvgBtn" class="ghost" disabled>SVG</button>
+                <button id="dlUsersPngBtn" class="ghost" disabled>PNG</button>
+              </div>
+              <div class="chartMount" id="chartUsersMount"></div>
+            </div>
+          </div>
+        `;
+      },
+
+      setDownloadsEnabled: function (on, { root }) {
+        const ids = [
+          "dlHourCsvBtn",
+          "dlRevenueSvgBtn","dlRevenuePngBtn",
+          "dlEcvrSvgBtn","dlEcvrPngBtn",
+          "dlUsersSvgBtn","dlUsersPngBtn"
+        ];
+        for (const id of ids) {
+          const el = root.querySelector("#" + id);
+          if (el) el.disabled = !on;
+        }
+      },
+
+      load: async function ({ propertyId, root, api, ui }) {
+        this.state.propertyId = propertyId;
+        ui.setStatus("Carregando Hour Analysis…");
+
+        const data = await api.queries.fetchHourAnalysis(propertyId);
+        this.state.lastData = data;
+
+        // Render table
+        const body = root.querySelector("#hourBody");
+        body.innerHTML = "";
+
+        for (const r of data.rows) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td class="hourCell ${api.charts.hourClass(r.hour)}">${r.hour}</td>
+            <td class="right">${api.fmtMoney(r.revenue)}</td>
+            <td class="right">${api.fmtPct(r.pctRevenue)}</td>
+            <td class="right">${api.fmtInt(r.users)}</td>
+            <td class="right">${api.fmtPct(r.pctUsers)}</td>
+            <td class="right">${api.fmtInt(r.tx)}</td>
+            <td class="right">${api.fmtPct(r.pctTx)}</td>
+            <td class="right">${api.fmtPct(r.ucr)}</td>
+          `;
+          body.appendChild(tr);
+        }
+
+        const t = data.totals;
+        const trTotal = document.createElement("tr");
+        trTotal.className = "totalRow";
+        trTotal.innerHTML = `
+          <td>Totals</td>
+          <td class="right">${api.fmtMoney(t.totalRevenue)}</td>
+          <td class="right">${t.totalRevenue > 0 ? "100.00%" : "0.00%"}</td>
+          <td class="right">${api.fmtInt(t.totalUsers)}</td>
+          <td class="right">${t.totalUsers > 0 ? "100.00%" : "0.00%"}</td>
+          <td class="right">${api.fmtInt(t.totalTx)}</td>
+          <td class="right">${t.totalTx > 0 ? "100.00%" : "0.00%"}</td>
+          <td class="right">${api.fmtPct(t.totalUcr)}</td>
+        `;
+        body.appendChild(trTotal);
+
+        // Charts
+        api.charts.renderHourCharts(data, {
+          revenue: root.querySelector("#chartRevenueMount"),
+          ecvr: root.querySelector("#chartEcvrMount"),
+          users: root.querySelector("#chartUsersMount"),
+        });
+
+        // Downloads
+        root.querySelector("#dlHourCsvBtn").onclick = () => {
+          if (!this.state.lastData || !this.state.propertyId) return;
+          const headers = ["hour","total_revenue","revenue_share_percent","total_users","users_share_percent","transactions","transactions_share_percent","ecvr_percent"];
+          const rows = this.state.lastData.rows.map(r => ([
+            r.hour,
+            +(Number(r.revenue).toFixed(2)),
+            +((r.pctRevenue * 100).toFixed(2)),
+            Math.round(r.users),
+            +((r.pctUsers * 100).toFixed(2)),
+            Math.round(r.tx),
+            +((r.pctTx * 100).toFixed(2)),
+            +((r.ucr * 100).toFixed(2)),
+          ]));
+          const csv = api.toCsv(headers, rows);
+          api.downloadText(`hour_analysis_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.csv`, csv, "text/csv;charset=utf-8");
+        };
+
+        root.querySelector("#dlRevenueSvgBtn").onclick = () => {
+          api.downloadSvgFromMount("chartRevenueMount", `chart_revenue_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.svg`);
+        };
+        root.querySelector("#dlEcvrSvgBtn").onclick = () => {
+          api.downloadSvgFromMount("chartEcvrMount", `chart_ecvr_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.svg`);
+        };
+        root.querySelector("#dlUsersSvgBtn").onclick = () => {
+          api.downloadSvgFromMount("chartUsersMount", `chart_users_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.svg`);
+        };
+
+        root.querySelector("#dlRevenuePngBtn").onclick = () => {
+          api.downloadPngFromMount("chartRevenueMount", `chart_revenue_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.png`, { scale: 2 });
+        };
+        root.querySelector("#dlEcvrPngBtn").onclick = () => {
+          api.downloadPngFromMount("chartEcvrMount", `chart_ecvr_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.png`, { scale: 2 });
+        };
+        root.querySelector("#dlUsersPngBtn").onclick = () => {
+          api.downloadPngFromMount("chartUsersMount", `chart_users_${api.safeFilePart(this.state.propertyId)}_${api.todayStamp()}.png`, { scale: 2 });
+        };
+
+        ui.setStatus("OK.");
+      }
+    };
+  </script>
+
+  <script>
+    (function(){
+      const PARENT_URL = "./parent.html";
+
+      async function boot(){
+        if (!window.GA4Parent) {
+          const res = await fetch(PARENT_URL, { cache: "no-store" });
+          const html = await res.text();
+          const doc = new DOMParser().parseFromString(html, "text/html");
+
+          const style = doc.getElementById("ga4-shared-style");
+          if (style) {
+            const s = document.createElement("style");
+            s.textContent = style.textContent;
+            document.head.appendChild(s);
+          }
+
+          const js = doc.getElementById("ga4-shared-js");
+          if (js) (0, eval)(js.textContent);
+        }
+
+        window.GA4Parent.start({ mountId: "app", child: window.GA4_CHILD });
+      }
+
+      boot().catch((e) => {
+        console.error(e);
+        document.getElementById("app").innerHTML = '<div style="padding:24px;color:#fff;">Falha ao carregar parent.html</div>';
+      });
+    })();
+  </script>
+</body>
+</html>
